@@ -1,0 +1,58 @@
+# LSC ExamHub — Learn Study Center (Full AI & Search Reference)
+
+> Motto: "Your education is an investment in yourself and your future."
+> Organization: Learn Study Center
+> Platform Name: LSC ExamHub
+> Contact Email: support@learnstudycenter.com
+> Contact Phone: +91 98765 43210
+> Headquarters: Learn Study Center Campus, Knowledge Park, Kolkata, West Bengal, India
+
+---
+
+## 1. Platform Overview
+
+LSC ExamHub is an enterprise Learning Management System (LMS), Authoritative Online Examination Engine, and OMR Processing platform built for multi-branch educational centers and coaching institutions.
+
+### Core Capabilities
+
+1. **Multi-Branch Architecture**:
+   - Super Administrator manages Physical and Virtual institutional branches globally.
+   - Public visitors can apply for a Physical or Virtual branch directly from the website footer form (`Apply for Branch`), receive a Temporary Tracking ID (`BRREQ-...`), track review status, and receive an authorized Branch Registration Certificate (`BR-REG-...`) upon approval.
+   - Branch Administrators isolate and manage students, courses, teachers, exam controllers, study materials, and analytics scoped strictly to their branch.
+
+2. **Student Admission & Subscription Lifecycle**:
+   - 3-step student admission workflow (`/register`) with Aadhaar validation, branch/class/course/batch selection, automatic client + server document compression (`<= 200 KB`), and payment/subscription mode selection:
+     - Full Admission with Online Examination Subscription
+     - Course Fees Only (Materials & Online Classes)
+     - Online Examination Plan Only
+   - Automatic queued subscription lifecycle (`ACTIVE` -> `EXPIRED` -> auto-promotion of `QUEUED` renewal plans).
+
+3. **Academic Content, Classes & Study Materials**:
+   - Organized by Course, Class Level, Topic/Subject, and Chapter.
+   - Supports PDF notes (up to 10 MB), Image notes (up to 1 MB), direct PDF/Image external URLs with in-portal modal viewer, bulk CSV import, and scheduled Online Classes with configurable pre-class join unlock window.
+
+4. **Online Examination Engine & OMR Suite**:
+   - Exam Builder Wizard supporting blueprint question quotas, per-question marks, configurable passing marks, MCQ & subjective formatting (bold/underline/italic/tables), bulk CSV upload, candidate assignment (whole enrolled course/subscription cohort or selected students), and Question Bank cloning.
+   - Authoritative server-side attempt timing, auto-save, live proctoring monitor, retake approval queue, and printable 300 DPI OMR sheets with automated scan evaluation.
+   - Course Completion Certificates issued via image upload or verified link with in-portal preview.
+
+---
+
+## 2. Public Website Directory
+
+- **Home (`https://learnstudycenter.com/`)**: Platform overview, dynamic featured courses, and institutional highlights.
+- **Courses (`https://learnstudycenter.com/courses`)**: Public course catalog grouped by branch/global scope and class levels.
+- **Pricing (`https://learnstudycenter.com/pricing`)**: Subscription plans and exam access tiers.
+- **Register (`https://learnstudycenter.com/register`)**: Public admission registration and application status tracker by Aadhaar Card or Temporary ID.
+- **About (`https://learnstudycenter.com/about`)**: Learn Study Center background and educational philosophy.
+- **Contact (`https://learnstudycenter.com/contact`)**: Campus address, embedded map, contact form, and support details.
+- **Login (`https://learnstudycenter.com/login`)**: Portal sign-in for Student, Teacher, Exam Controller, Branch Staff, Branch Admin, Admin, and Super Admin roles.
+
+---
+
+## 3. Private Portals (Excluded from Crawling)
+
+- `/admin/*`, `/branch-admin/*`, `/super-admin/*`: Authenticated institutional portals.
+- `/student/*`: Authenticated student dashboard, notes, online classes, subscription & performance charts.
+- `/exam/*`: Live proctored assessment runtime.
+- `/api/v1/*`: Authenticated REST endpoints powered by Express.js + MySQL + Prisma ORM.

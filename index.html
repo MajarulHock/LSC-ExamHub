@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LSC ExamHub — Learn Study Center</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: linear-gradient(135deg, #064e3b, #022c22);
+      color: #0f172a;
+    }
+    .card {
+      max-width: 620px;
+      width: 100%;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .badge {
+      display: inline-block;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; color: #0f172a; }
+    p { margin: 0 0 14px; font-size: 14px; color: #475569; line-height: 1.55; }
+    .box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: #334155;
+      margin-top: 14px;
+    }
+    .box ul { margin: 8px 0 0 18px; padding: 0; }
+    .box li { margin-bottom: 6px; }
+    code {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 12px;
+    }
+    .status {
+      margin-top: 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #92400e;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">LSC ExamHub</span>
+    <h1>Node.js Application Startup Required</h1>
+    <p>
+      If you are seeing this page on Hostinger instead of the live <strong>LSC ExamHub</strong> portal,
+      your static web server (Apache/LiteSpeed) reached this folder directly instead of forwarding requests to the
+      <strong>Node.js server</strong> (<code>server.js</code>).
+    </p>
+    <div id="statusBox" class="status">Checking Node.js API status at <code>/health</code>...</div>
+    <div class="box">
+      <strong>To launch the full application on Hostinger:</strong>
+      <ul>
+        <li>Open <strong>Hostinger hPanel &rarr; Websites &rarr; Manage &rarr; Advanced &rarr; Node.js</strong> (or Nginx on VPS).</li>
+        <li>Set Application Root to this project folder and Startup File to <code>server.js</code> (or <code>app.js</code>).</li>
+        <li>Ensure your <code>.env</code> file contains valid MySQL credentials (<code>DB_DATABASE</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>).</li>
+        <li>Run <code>npm install &amp;&amp; npm --prefix backend run db:push &amp;&amp; npm run build</code>, then click <strong>Start / Restart</strong>.</li>
+      </ul>
+    </div>
+  </div>
+  <script>
+    fetch('/health')
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        if (data && data.status === 'healthy') {
+          var box = document.getElementById('statusBox');
+          box.style.background = '#ecfdf5';
+          box.style.borderColor = '#a7f3d0';
+          box.style.color = '#065f46';
+          box.textContent = 'Node.js API responded healthy, but root requests (/) are still hitting static index.html instead of server.js.';
+        }
+      })
+      .catch(function () {
+        var box = document.getElementById('statusBox');
+        box.textContent = 'Node.js server (server.js) is not currently attached to this subdomain (/health not reachable).';
+      });
+  </script>
+</body>
+</html>

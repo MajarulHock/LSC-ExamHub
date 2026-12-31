@@ -1,0 +1,18 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "LSC ExamHub",
+  "name_for_model": "lsc_examhub",
+  "description_for_human": "Learn Study Center LMS, online examination portal, course catalog, admission registration, and multi-branch directory.",
+  "description_for_model": "Information hub for Learn Study Center (LSC ExamHub): public course offerings, examination subscription plans, online student admission, temporary branch request tracking, and OMR examination platform capabilities.",
+  "auth": {
+    "type": "none"
+  },
+  "api": {
+    "type": "openapi",
+    "url": "https://learnstudycenter.com/llms-full.txt",
+    "is_user_authenticated": false
+  },
+  "logo_url": "https://learnstudycenter.com/logo/logo.png",
+  "contact_email": "support@learnstudycenter.com",
+  "legal_info_url": "https://learnstudycenter.com/about"
+}

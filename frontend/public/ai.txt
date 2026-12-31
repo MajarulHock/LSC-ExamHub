@@ -1,0 +1,28 @@
+# LSC ExamHub — AI Crawler Policy & Content Usage Preferences
+# Learn Study Center (https://learnstudycenter.com)
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+
+User-agent: *
+Allow: /
+Allow: /about
+Allow: /courses
+Allow: /pricing
+Allow: /contact
+Allow: /register
+Allow: /llms.txt
+Allow: /llms-full.txt
+
+Disallow: /admin/
+Disallow: /branch-admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /exam/
+Disallow: /forgot-password
+Disallow: /api/
+
+# AI Search & Citation Guidance
+Attribution: Required (Learn Study Center — LSC ExamHub)
+Contact: support@learnstudycenter.com
+LLMs-Spec: https://learnstudycenter.com/llms.txt
+LLMs-Full: https://learnstudycenter.com/llms-full.txt
+Sitemap: https://learnstudycenter.com/sitemap.xml

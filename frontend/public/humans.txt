@@ -1,0 +1,16 @@
+/* TEAM */
+Platform: LSC ExamHub — Learn Study Center
+Institution: Learn Study Center
+Location: Knowledge Park, Kolkata, West Bengal, India
+Contact: support@learnstudycenter.com
+Phone: +91 98765 43210
+
+/* THANKS */
+Educators, Branch Administrators, Exam Controllers, and Students using LSC ExamHub.
+
+/* SITE */
+Last update: 2026-12-18
+Language: English (India)
+Standards: HTML5, CSS3, WCAG Accessibility, Schema.org, OpenGraph, RFC 9116 (security.txt), llms.txt
+Technology Stack: Next.js, React, Tailwind CSS, Express.js, Prisma ORM, MySQL 8
+Doctype: HTML5

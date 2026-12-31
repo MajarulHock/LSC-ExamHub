@@ -1,0 +1,127 @@
+# LSC ExamHub — Robots Exclusion Protocol Configuration
+# Learn Study Center (https://learnstudycenter.com)
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Allow: /
+Allow: /about
+Allow: /courses
+Allow: /pricing
+Allow: /contact
+Allow: /register
+Allow: /login
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /humans.txt
+Allow: /security.txt
+Allow: /manifest.json
+Allow: /ai-plugin.json
+
+Disallow: /admin/
+Disallow: /branch-admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /exam/
+Disallow: /forgot-password
+Disallow: /api/
+
+# AI Search & Assistant Crawlers
+User-agent: Googlebot
+Allow: /
+Disallow: /admin/
+Disallow: /branch-admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /exam/
+Disallow: /api/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin/
+Disallow: /branch-admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /exam/
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /admin/
+Disallow: /branch-admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /exam/
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /ai.txt
+Disallow: /admin/
+Disallow: /branch-admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /exam/
+Disallow: /api/
+
+User-agent: GPTBot
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /ai.txt
+Disallow: /admin/
+Disallow: /branch-admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /exam/
+Disallow: /api/
+
+User-agent: ChatGPT-User
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /admin/
+Disallow: /branch-admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /exam/
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /admin/
+Disallow: /branch-admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /exam/
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /admin/
+Disallow: /branch-admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /exam/
+Disallow: /api/
+
+User-agent: Applebot-Extended
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /admin/
+Disallow: /branch-admin/
+Disallow: /super-admin/
+Disallow: /student/
+Disallow: /exam/
+Disallow: /api/
+
+Sitemap: https://learnstudycenter.com/sitemap.xml

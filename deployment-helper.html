@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LSC ExamHub — Hostinger Deployment Helper &amp; .env Generator</title>
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #047857;
+      --primary-hover: #065f46;
+      --primary-soft: #ecfdf5;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --amber-text: #92400e;
+      --red-soft: #fef2f2;
+      --red-border: #fecaca;
+      --red-text: #991b1b;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 24px 16px 64px;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #064e3b, #022c22);
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 24px 28px;
+      box-shadow: 0 10px 30px rgba(4, 120, 87, 0.18);
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(167, 243, 208, 0.35);
+      color: #a7f3d0;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
+    .hero p { margin: 0; color: #d1fae5; font-size: 14px; max-width: 780px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-sub {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .plan-tabs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .plan-btn {
+      text-align: left;
+      padding: 13px 15px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .plan-btn:hover { border-color: #94a3b8; }
+    .plan-btn.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.12);
+    }
+    .plan-btn strong { display: block; font-size: 13.5px; color: var(--text); }
+    .plan-btn span { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .alert {
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 13px;
+      border: 1px solid;
+      margin-bottom: 16px;
+    }
+    .alert-warn { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber-text); }
+    .alert-danger { background: var(--red-soft); border-color: var(--red-border); color: var(--red-text); }
+    .alert-ok { background: var(--primary-soft); border-color: #a7f3d0; color: #065f46; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; font-weight: 700; color: #334155; }
+    .field input, .field select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #ffffff;
+    }
+    .field input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.14);
+    }
+    .hint { font-size: 11px; color: var(--muted); }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      align-items: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .btn:hover { background: #f8fafc; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 16px;
+      border-radius: 11px;
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+      margin: 12px 0 0;
+      font-family: Consolas, Monaco, "Courier New", monospace;
+    }
+
+    .steps { display: grid; gap: 10px; }
+    .step-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--surface-muted);
+    }
+    .step-item input[type="checkbox"] {
+      margin-top: 3px;
+      width: 17px;
+      height: 17px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .step-item label { cursor: pointer; font-size: 13px; width: 100%; }
+    .step-item.done { background: var(--primary-soft); border-color: #a7f3d0; }
+    .step-item code {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 12px;
+    }
+
+    .pill-note {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      margin-left: 6px;
+    }
+    .hidden { display: none !important; }
+    .toast {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="hero">
+      <div class="hero-badge">Local Deployment Assistant</div>
+      <h1>LSC ExamHub — Hostinger Deployment Helper &amp; .env Generator</h1>
+      <p>
+        Generate your exact single root <code>.env</code> file, avoid the Hostinger <code>403 Forbidden</code> error,
+        auto-encode special MySQL password characters, and follow the step-by-step commands for your hosting plan.
+        <br /><strong>Security note:</strong> Keep this helper file on your computer only—do not upload it to your public web directory.
+      </p>
+    </div>
+
+    <!-- 1. WHY 403 FORBIDDEN HAPPENS & HOSTINGER PLAN SELECTOR -->
+    <div class="card">
+      <h2>1. Choose Your Hostinger Hosting Plan (Fix 403 Forbidden)</h2>
+      <p class="card-sub">
+        Your app uses <strong>Next.js (Frontend) + Express &amp; Prisma (Backend) + MySQL</strong>. Select the Hostinger plan you have:
+      </p>
+
+      <div class="plan-tabs">
+        <button type="button" class="plan-btn active" data-plan="vps" onclick="selectPlan('vps')">
+          <strong>Hostinger VPS (Ubuntu KVM)</strong>
+          <span>Recommended • Single Subdomain (e.g. exam.yourdomain.com)</span>
+        </button>
+        <button type="button" class="plan-btn" data-plan="cloud" onclick="selectPlan('cloud')">
+          <strong>Hostinger Business / Cloud (Node.js)</strong>
+          <span>Single App (server.js) • 1 Subdomain, 1 Port!</span>
+        </button>
+        <button type="button" class="plan-btn" data-plan="shared" onclick="selectPlan('shared')">
+          <strong>Hostinger Shared Web Hosting</strong>
+          <span>Single / Premium (PHP &amp; File Manager only, no Node.js)</span>
+        </button>
+      </div>
+
+      <div id="plan-note-vps" class="alert alert-ok">
+        <strong>Why 403 happened:</strong> On a VPS, Nginx shows <code>403 Forbidden</code> when it points to an empty folder instead of proxying traffic to Next.js (<code>:3000</code>) and Express (<code>:5000</code>). Upload outside <code>public_html</code> (e.g. <code>/var/www/examhub</code>), run PM2, and paste the generated Nginx config below.
+      </div>
+      <div id="plan-note-cloud" class="alert alert-ok hidden">
+        <strong>Unified 1-App Setup (Updated!):</strong> Your project now has a single root <code>server.js</code> entrypoint! In <strong>hPanel → Advanced → Node.js</strong>, deploy to <strong>ONE subdomain</strong> (`exam.yourdomain.com`) with Application Root = project root, Entry file = <code>server.js</code>, Build = <code>npm run build</code>, Start = <code>npm start</code>.
+      </div>
+      <div id="plan-note-shared" class="alert alert-danger hidden">
+        <strong>Important — Shared Hosting Limitation:</strong> Hostinger Single/Premium Shared Hosting only runs PHP/HTML and <strong>cannot keep Node.js (Express + Next.js) running</strong>, which is why Apache/LiteSpeed immediately shows <code>403 Forbidden</code>.
+        <br />Deploy <strong>Frontend</strong> on <strong>Vercel</strong> (Root Directory: <code>frontend</code>) and <strong>Backend + MySQL</strong> on <strong>Railway / Render / Hostinger VPS</strong>, then add a <code>CNAME</code> DNS record in Hostinger for your subdomain!
+      </div>
+    </div>
+
+    <!-- 2. INTERACTIVE .ENV GENERATOR -->
+    <div class="card">
+      <h2>2. Generate Your Exact Root <code>.env</code> File</h2>
+      <p class="card-sub">
+        Fill in your real Hostinger subdomain and MySQL database credentials. Special characters in your MySQL password are automatically safe here.
+      </p>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="frontendUrl">Live Frontend Subdomain URL (HTTPS)</label>
+          <input id="frontendUrl" type="text" value="https://exam.yourdomain.com" oninput="renderOutputs()" />
+          <span class="hint">Example: https://exam.mydomain.com (no trailing slash)</span>
+        </div>
+
+        <div class="field" id="apiUrlField">
+          <label for="apiSubdomainUrl">Live API Subdomain URL (for Cloud 2-subdomain mode)</label>
+          <input id="apiSubdomainUrl" type="text" value="https://api.yourdomain.com" oninput="renderOutputs()" />
+          <span class="hint">Only needed if backend runs on a separate subdomain</span>
+        </div>
+
+        <div class="field">
+          <label for="dbHost">MySQL Host</label>
+          <input id="dbHost" type="text" value="127.0.0.1" oninput="renderOutputs()" />
+          <span class="hint">Usually 127.0.0.1 or localhost on Hostinger</span>
+        </div>
+
+        <div class="field">
+          <label for="dbPort">MySQL Port</label>
+          <input id="dbPort" type="text" value="3306" oninput="renderOutputs()" />
+        </div>
+
+        <div class="field">
+          <label for="dbUser">MySQL Username</label>
+          <input id="dbUser" type="text" placeholder="e.g. u123456789_examuser" oninput="renderOutputs()" />
+        </div>
+
+        <div class="field">
+          <label for="dbName">MySQL Database Name</label>
+          <input id="dbName" type="text" placeholder="e.g. u123456789_examhub" oninput="renderOutputs()" />
+        </div>
+
+        <div class="field">
+          <label for="dbPass">MySQL Password</label>
+          <input id="dbPass" type="text" placeholder="Enter your Hostinger DB password" oninput="renderOutputs()" />
+          <span class="hint">Special characters like @ # $ % are handled automatically</span>
+        </div>
+
+        <div class="field">
+          <label for="appName">Institute / App Name</label>
+          <input id="appName" type="text" value="LSC ExamHub" oninput="renderOutputs()" />
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" onclick="downloadEnv()">Download .env File</button>
+        <button type="button" class="btn" onclick="copyText('envOutput', 'copyEnvStatus')">Copy .env Content</button>
+        <button type="button" class="btn" onclick="regenerateSecrets()">Regenerate Random Secrets</button>
+        <span id="copyEnvStatus" class="toast"></span>
+      </div>
+
+      <pre id="envOutput"></pre>
+    </div>
+
+    <!-- 3. NGINX CONFIG FOR VPS -->
+    <div class="card" id="nginxCard">
+      <h2>3. VPS Reverse Proxy Configuration (Nginx)</h2>
+      <p class="card-sub">
+        Save to <code>/etc/nginx/sites-available/examhub</code> on your Hostinger VPS so Nginx routes your subdomain to ports <code>3000</code> and <code>5000</code> (eliminates 403 Forbidden).
+      </p>
+      <div class="btn-row">
+        <button type="button" class="btn" onclick="copyText('nginxOutput', 'copyNginxStatus')">Copy Nginx Config</button>
+        <span id="copyNginxStatus" class="toast"></span>
+      </div>
+      <pre id="nginxOutput"></pre>
+    </div>
+
+    <!-- 4. STEP-BY-STEP DEPLOYMENT CHECKLIST -->
+    <div class="card">
+      <h2>4. Step-by-Step Upload &amp; Launch Checklist</h2>
+      <p class="card-sub">Check off each step as you complete it (your progress is saved automatically in your browser).</p>
+
+      <div class="steps" id="checklistContainer"></div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" onclick="resetChecklist()">Reset Checklist</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentPlan = 'vps';
+    let secrets = { access: '', refresh: '', cookie: '' };
+
+    function randomHex(bytes = 32) {
+      const arr = new Uint8Array(bytes);
+      window.crypto.getRandomValues(arr);
+      return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function regenerateSecrets() {
+      secrets.access = randomHex(32);
+      secrets.refresh = randomHex(32);
+      secrets.cookie = randomHex(32);
+      renderOutputs();
+    }
+
+    function cleanUrl(raw, fallback) {
+      const v = (raw || '').trim().replace(/\/+$/, '');
+      return v || fallback;
+    }
+
+    function selectPlan(plan) {
+      currentPlan = plan;
+      document.querySelectorAll('.plan-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.plan === plan);
+      });
+      document.getElementById('plan-note-vps').classList.toggle('hidden', plan !== 'vps');
+      document.getElementById('plan-note-cloud').classList.toggle('hidden', plan !== 'cloud');
+      document.getElementById('plan-note-shared').classList.toggle('hidden', plan !== 'shared');
+      document.getElementById('nginxCard').classList.toggle('hidden', plan !== 'vps');
+      document.getElementById('apiUrlField').style.opacity = plan === 'vps' ? '0.6' : '1';
+      renderOutputs();
+      renderChecklist();
+    }
+
+    function renderOutputs() {
+      const frontendUrl = cleanUrl(document.getElementById('frontendUrl').value, 'https://exam.yourdomain.com');
+      const apiSubdomainUrl = cleanUrl(document.getElementById('apiSubdomainUrl').value, 'https://api.yourdomain.com');
+      const dbHost = (document.getElementById('dbHost').value || '127.0.0.1').trim();
+      const dbPort = (document.getElementById('dbPort').value || '3306').trim();
+      const dbUser = (document.getElementById('dbUser').value || 'YOUR_HOSTINGER_DB_USER').trim();
+      const dbPass = document.getElementById('dbPass').value || 'YOUR_HOSTINGER_DB_PASSWORD';
+      const dbName = (document.getElementById('dbName').value || 'YOUR_HOSTINGER_DB_NAME').trim();
+      const appName = (document.getElementById('appName').value || 'LSC ExamHub').trim();
+
+      const nextPublicApi = '/api/v1';
+      const backendInternal = 'http://127.0.0.1:3000';
+
+      const encodedUser = encodeURIComponent(dbUser);
+      const encodedPass = encodeURIComponent(dbPass);
+      const databaseUrl = `mysql://${encodedUser}:${encodedPass}@${dbHost}:${dbPort}/${dbName}`;
+
+      const envContent = `APP_NAME="${appName}"
+APP_ENV=production
+APP_DEBUG=false
+APP_TIMEZONE=Asia/Kolkata
+APP_URL=${frontendUrl}
+
+DB_CONNECTION=mysql
+DB_HOST=${dbHost}
+DB_PORT=${dbPort}
+DB_DATABASE=${dbName}
+DB_USERNAME=${dbUser}
+DB_PASSWORD=${dbPass}
+DATABASE_URL="${databaseUrl}"
+
+NODE_ENV=production
+PORT=3000
+API_PREFIX=/api/v1
+CORS_ORIGIN=${frontendUrl}
+NEXT_PUBLIC_API_URL=${nextPublicApi}
+BACKEND_INTERNAL_URL=${backendInternal}
+
+JWT_ACCESS_SECRET=${secrets.access}
+JWT_REFRESH_SECRET=${secrets.refresh}
+JWT_ACCESS_EXPIRES_IN=7d
+JWT_REFRESH_EXPIRES_IN=30d
+COOKIE_SECRET=${secrets.cookie}
+
+FILE_STORAGE_DRIVER=local
+UPLOAD_DIR=./uploads
+MAX_FILE_SIZE_MB=25
+RATE_LIMIT_WINDOW_MS=900000
+RATE_LIMIT_MAX=200
+AUTH_RATE_LIMIT_MAX=20
+OMR_CONFIDENCE_THRESHOLD=0.75
+OMR_IMAGE_DPI=300
+
+NEXT_PUBLIC_APP_NAME="${appName}"
+NEXT_PUBLIC_ORG_NAME="Learn Study Center"
+NEXT_PUBLIC_ORG_MOTTO="Your education is an investment in yourself and your future"`;
+
+      document.getElementById('envOutput').textContent = envContent;
+
+      const hostOnly = frontendUrl.replace(/^https?:\/\//i, '').split('/')[0];
+      const nginxContent = `server {
+    listen 80;
+    server_name ${hostOnly};
+    client_max_body_size 30M;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+    }
+}`;
+      document.getElementById('nginxOutput').textContent = nginxContent;
+    }
+
+    function copyText(elementId, statusId) {
+      const txt = document.getElementById(elementId).textContent;
+      navigator.clipboard.writeText(txt).then(() => {
+        const el = document.getElementById(statusId);
+        el.textContent = 'Copied!';
+        setTimeout(() => { el.textContent = ''; }, 2000);
+      });
+    }
+
+    function downloadEnv() {
+      const content = document.getElementById('envOutput').textContent;
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '.env';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    const STEPS_BY_PLAN = {
+      vps: [
+        'Create an <strong>A Record</strong> in Hostinger DNS for your subdomain pointing to your VPS IPv4 address.',
+        'Zip your project on Windows <strong>excluding</strong> <code>node_modules</code>, <code>backend/node_modules</code>, <code>frontend/node_modules</code>, <code>frontend/.next</code>, <code>backend/.env</code>, and <code>frontend/.env.local</code>.',
+        'Upload &amp; extract to <code>/var/www/examhub</code> on your VPS (not inside <code>public_html</code>).',
+        'Upload your downloaded root <code>.env</code> file to <code>/var/www/examhub/.env</code>.',
+        'Create your MySQL database &amp; user on the server, then import your local database SQL dump (containing your Super Admin <code>majarulhock999@gmail.com</code>).',
+        'Run on VPS: <code>cd /var/www/examhub &amp;&amp; npm install &amp;&amp; npm --prefix backend run db:push &amp;&amp; npm run build</code>.',
+        'Start ONE unified PM2 app: <code>pm2 start server.js --name examhub &amp;&amp; pm2 save</code>.',
+        'Save the Nginx config above, reload Nginx, and enable HTTPS: <code>sudo certbot --nginx -d your-subdomain</code>.',
+      ],
+      cloud: [
+        'Create <strong>ONE</strong> subdomain in Hostinger hPanel (e.g. <code>exam.yourdomain.com</code>) and create your MySQL database &amp; user in hPanel → Databases.',
+        'Import your local database SQL dump into Hostinger phpMyAdmin (containing your Super Admin <code>majarulhock999@gmail.com</code>).',
+        'Upload your code (excluding <code>node_modules</code>, <code>frontend/.next</code>, local <code>backend/.env</code>, and <code>frontend/.env.local</code>) outside <code>public_html</code>, and upload your generated <code>.env</code> to the project root.',
+        'In <strong>hPanel → Advanced → Node.js</strong>, create ONE Node.js Web App attached to <code>exam.yourdomain.com</code> with Entry File: <code>server.js</code> (Build: <code>npm run build</code>, Start: <code>npm start</code>).',
+        'Run <code>npm install &amp;&amp; npm --prefix backend run db:push &amp;&amp; npm run build</code>, then click Restart / Start App!',
+      ],
+      shared: [
+        'Do <strong>not</strong> upload Node.js project folders into <code>public_html</code> (Shared Hosting PHP/LiteSpeed returns <code>403 Forbidden</code>).',
+        'Deploy <code>backend/</code> + MySQL database on <strong>Railway</strong>, <strong>Render</strong>, or <strong>Hostinger VPS</strong> using the backend env variables above.',
+        'Deploy <code>frontend/</code> on <strong>Vercel</strong> (set Root Directory to <code>frontend</code> and add <code>NEXT_PUBLIC_API_URL</code> + <code>BACKEND_INTERNAL_URL</code> in Vercel Environment Variables).',
+        'In Hostinger <strong>DNS / Nameservers</strong>, add a <code>CNAME</code> record for your subdomain pointing to Vercel\'s target domain (<code>cname.vercel-dns.com</code>).',
+      ],
+    };
+
+    function getCheckedMap() {
+      try {
+        return JSON.parse(localStorage.getItem('examhub_deploy_steps_v1') || '{}');
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function toggleStep(key, checked) {
+      const map = getCheckedMap();
+      map[key] = checked;
+      localStorage.setItem('examhub_deploy_steps_v1', JSON.stringify(map));
+      renderChecklist();
+    }
+
+    function resetChecklist() {
+      localStorage.removeItem('examhub_deploy_steps_v1');
+      renderChecklist();
+    }
+
+    function renderChecklist() {
+      const steps = STEPS_BY_PLAN[currentPlan] || [];
+      const checkedMap = getCheckedMap();
+      const container = document.getElementById('checklistContainer');
+      container.innerHTML = steps
+        .map((html, idx) => {
+          const key = `${currentPlan}_${idx}`;
+          const isDone = Boolean(checkedMap[key]);
+          return `
+            <div class="step-item ${isDone ? 'done' : ''}">
+              <input type="checkbox" id="step_${key}" ${isDone ? 'checked' : ''} onchange="toggleStep('${key}', this.checked)" />
+              <label for="step_${key}"><strong>Step ${idx + 1}:</strong> ${html}</label>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    regenerateSecrets();
+    renderChecklist();
+  </script>
+</body>
+</html>

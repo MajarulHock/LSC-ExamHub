@@ -1,0 +1,57 @@
+// LSC ExamHub Component Enhancements & SCSS Variables
+
+$green-primary: #008000;
+$green-dark: #006400;
+$green-light: #EAF7EA;
+
+.omr-bubble {
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid #1e293b;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+
+  &:hover {
+    border-color: $green-primary;
+    background-color: #f8fafc;
+  }
+
+  &.filled {
+    background-color: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+  }
+
+  &.verified {
+    background-color: $green-primary;
+    color: #ffffff;
+    border-color: $green-dark;
+  }
+
+  &.flagged {
+    border-color: #ef4444;
+    background-color: #fef2f2;
+    color: #b91c1c;
+  }
+}
+
+.pulsing-dot {
+  animation: pulse-dot 1.5s infinite ease-in-out;
+}
+
+@keyframes pulse-dot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+}

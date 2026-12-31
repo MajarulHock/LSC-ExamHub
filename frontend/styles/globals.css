@@ -1,0 +1,710 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: #047857;
+  --color-primary-hover: #065f46;
+  --color-secondary: #2563eb;
+  --btn-primary-bg: #047857;
+  --btn-primary-text: #ffffff;
+  --btn-primary-hover: #065f46;
+  --btn-primary-border-color: #047857;
+  --btn-primary-border-width: 1px;
+  --btn-secondary-bg: #ffffff;
+  --btn-secondary-text: #374151;
+  --btn-secondary-border-color: #d1d5db;
+  --btn-secondary-border-width: 1px;
+  --btn-secondary-hover: #f3f4f6;
+  --btn-secondary-hover-text: #111827;
+  --btn-border-radius: 8px;
+  --canvas: #F7F8FA;
+  --hero-bg: #f0fdf4;
+  --navbar-bg: #ffffff;
+  --footer-bg: #111827;
+  --text-heading: #0f172a;
+  --text-body: #475569;
+
+  --brand-green: #008000;
+  --brand-green-dark: #006400;
+  --brand-green-light: #EAF7EA;
+  --brand-blue: #4F7DBB;
+  --brand-orange: #F15A24;
+  --brand-purple: #76519A;
+  --brand-yellow: #E2B936;
+  --surface: #FFFFFF;
+  --borderline: #E5E7EB;
+  --font-inter: 'Inter Variable', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  --font-heading: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', Consolas, Monaco, monospace;
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+@layer base {
+  select,
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  select {
+    text-overflow: ellipsis;
+  }
+
+  img,
+  video,
+  canvas,
+  iframe {
+    max-width: 100%;
+  }
+}
+
+.overflow-x-auto {
+  max-width: 100%;
+  min-width: 0;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.tab-scroll-strip {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.tab-scroll-strip > button,
+.tab-scroll-strip > a {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--text-body);
+  font-family: var(--font-inter);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.015em;
+}
+
+code, pre, kbd {
+  font-family: var(--font-mono);
+}
+
+.dynamic-btn-primary {
+  background-color: var(--btn-primary-bg) !important;
+  color: var(--btn-primary-text) !important;
+  border: var(--btn-primary-border-width, 1px) solid var(--btn-primary-border-color, var(--btn-primary-bg)) !important;
+  border-radius: var(--btn-border-radius, 8px) !important;
+  transition: all 0.2s ease-in-out;
+}
+
+.dynamic-btn-primary:hover:not(:disabled) {
+  background-color: var(--btn-primary-hover) !important;
+  opacity: 0.94;
+}
+
+.dynamic-btn-secondary {
+  background-color: var(--btn-secondary-bg) !important;
+  color: var(--btn-secondary-text) !important;
+  border: var(--btn-secondary-border-width, 1px) solid var(--btn-secondary-border-color, #d1d5db) !important;
+  border-radius: var(--btn-border-radius, 8px) !important;
+  transition: all 0.2s ease-in-out;
+}
+
+.dynamic-btn-secondary:hover:not(:disabled) {
+  background-color: var(--btn-secondary-hover, #f3f4f6) !important;
+  color: var(--btn-secondary-hover-text, #111827) !important;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Examination Environment Secure Mode */
+.exam-secure-mode {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+/* Print Rules for OMR Generator & High-Precision Documents */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 5mm;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  /* Scoped strictly to OMR single-sheet precision documents */
+  body:has(#omr-printable-sheet) {
+    width: 200mm !important;
+    height: 287mm !important;
+    min-height: 287mm !important;
+    max-height: 287mm !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body:has(#omr-printable-sheet) * {
+    visibility: hidden;
+  }
+
+  body:has(#omr-printable-sheet) #omr-printable-sheet,
+  body:has(#omr-printable-sheet) #omr-printable-sheet * {
+    visibility: visible !important;
+  }
+
+  #omr-printable-sheet {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 200mm !important;
+    min-width: 200mm !important;
+    max-width: 200mm !important;
+    height: 287mm !important;
+    min-height: 287mm !important;
+    max-height: 287mm !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 4mm 6mm !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: 2px solid #000000 !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    page-break-after: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: avoid !important;
+    z-index: 99999 !important;
+    transform: none !important;
+  }
+
+  /* Scoped strictly to One-Page Professional Admission Slip */
+  body:has(#admission-slip-printable) {
+    width: 200mm !important;
+    max-height: 285mm !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body:has(#admission-slip-printable) * {
+    visibility: hidden;
+  }
+
+  body:has(#admission-slip-printable) #admission-slip-printable,
+  body:has(#admission-slip-printable) #admission-slip-printable * {
+    visibility: visible !important;
+  }
+
+  body:has(#admission-slip-printable) #admission-slip-printable .print\:hidden {
+    display: none !important;
+  }
+
+  #admission-slip-printable {
+    position: fixed !important;
+    left: 4mm !important;
+    top: 4mm !important;
+    width: 192mm !important;
+    max-width: 192mm !important;
+    max-height: 279mm !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 7mm 8mm !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: 1.5px solid #047857 !important;
+    border-radius: 10px !important;
+    page-break-after: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: avoid !important;
+    break-inside: avoid !important;
+    z-index: 99999 !important;
+  }
+
+  /* Printable Sheet Internal Full-Height Layout */
+  #omr-printable-sheet .omr-sheet-inner {
+    height: 100% !important;
+    min-height: 100% !important;
+    max-height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    box-sizing: border-box !important;
+  }
+
+  #omr-printable-sheet .omr-grid-container {
+    flex: 1 1 auto !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    display: grid !important;
+  }
+
+  #omr-printable-sheet .omr-column {
+    height: 100% !important;
+    min-height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+  }
+
+  #omr-printable-sheet .omr-rows-container {
+    height: 100% !important;
+    min-height: 100% !important;
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-around !important;
+  }
+
+  #omr-printable-sheet .omr-q-row {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+
+  /* Hide navigation, sidebars, headers, controls, and dialogs */
+  nav,
+  aside,
+  header,
+  footer,
+  .no-print,
+  button,
+  .btn {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
+
+/* ============================================================ */
+/* TAB & PAGE SWITCHING ANIMATIONS (ZERO-LAG 60FPS)             */
+/* ============================================================ */
+@keyframes tabFadeSlideIn {
+  0% {
+    opacity: 0.25;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tabScaleIn {
+  0% {
+    opacity: 0.3;
+    transform: scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-tab-fade {
+  animation: tabFadeSlideIn 0.16s cubic-bezier(0, 0, 0.2, 1) forwards;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+.animate-tab-scale {
+  animation: tabScaleIn 0.14s cubic-bezier(0, 0, 0.2, 1) forwards;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+@keyframes pageSmoothEnter {
+  0% {
+    opacity: 0.3;
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-smooth-enter {
+  animation: pageSmoothEnter 0.18s cubic-bezier(0, 0, 0.2, 1) forwards;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+.tab-btn-smooth {
+  transition: all 0.15s cubic-bezier(0, 0, 0.2, 1);
+}
+
+.tab-btn-smooth:active {
+  transform: scale(0.97);
+}
+
+@keyframes navProgressGleam {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animate-nav-gleam {
+  background-size: 200% 200%;
+  animation: navProgressGleam 1.2s ease infinite;
+}
+
+/* ============================================================ */
+/* AUTHENTICATION TRANSITIONS (LOGIN & LOGOUT ANIMATIONS)       */
+/* ============================================================ */
+@keyframes authPulseRing {
+  0% {
+    transform: scale(0.92);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+  }
+  70% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 18px rgba(16, 185, 129, 0);
+  }
+  100% {
+    transform: scale(0.92);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes authPulseRingLogout {
+  0% {
+    transform: scale(0.92);
+    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.45);
+  }
+  70% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 18px rgba(99, 102, 241, 0);
+  }
+  100% {
+    transform: scale(0.92);
+    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0);
+  }
+}
+
+@keyframes authBarProgress {
+  0% {
+    width: 0%;
+  }
+  50% {
+    width: 72%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes authFadeInModal {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-auth-modal {
+  animation: authFadeInModal 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-auth-ring {
+  animation: authPulseRing 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-auth-ring-logout {
+  animation: authPulseRingLogout 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-auth-progress {
+  animation: authBarProgress 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Exam Question Formatting & Tables */
+.question-formatted-content b,
+.question-formatted-content strong {
+  font-weight: 700;
+  color: #111827;
+}
+
+.question-formatted-content i,
+.question-formatted-content em {
+  font-style: italic;
+}
+
+.question-formatted-content u,
+.question-formatted-content ins {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+.question-formatted-content .table-responsive-wrapper,
+.table-responsive-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.question-formatted-content table,
+table.exam-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin: 10px 0 !important;
+  font-size: 0.825rem !important;
+  background-color: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  overflow: hidden !important;
+}
+
+.question-formatted-content th,
+table.exam-table th {
+  background-color: #f1f5f9 !important;
+  color: #1e293b !important;
+  font-weight: 700 !important;
+  padding: 8px 12px !important;
+  border: 1px solid #cbd5e1 !important;
+  text-align: left !important;
+}
+
+.question-formatted-content td,
+table.exam-table td {
+  padding: 8px 12px !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  vertical-align: middle !important;
+}
+
+.question-formatted-content tr:nth-child(even),
+table.exam-table tr:nth-child(even) {
+  background-color: #f8fafc !important;
+}
+
+.question-formatted-content tr:hover,
+table.exam-table tr:hover {
+  background-color: #f1f5f9 !important;
+}
+
+/* Top-Layer Accessible Dialogs & Smooth Backdrop Scroll Containment */
+dialog.examhub-modal {
+  opacity: 0;
+  color: #0f172a;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.2s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog.examhub-modal[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+}
+
+dialog.examhub-modal:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.examhub-modal::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(15, 23, 42, 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.2s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.examhub-modal[open]::backdrop {
+  background-color: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+@starting-style {
+  dialog.examhub-modal[open] {
+    opacity: 0;
+  }
+
+  dialog.examhub-modal[open]::backdrop {
+    background-color: rgba(15, 23, 42, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.examhub-modal {
+    transform: translateY(8px) scale(0.98);
+  }
+
+  dialog.examhub-modal[open] {
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    dialog.examhub-modal[open] {
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.examhub-modal,
+  dialog.examhub-modal::backdrop {
+    transition-duration: 0.08s;
+  }
+}
+
+/* Improved Backend Pop-up Form & Action Bar Ergonomics */
+[data-modal-body]::-webkit-scrollbar {
+  width: 6px;
+}
+
+[data-modal-body]::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+[data-modal-body]::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Typeset Question Math Fractions, Roots, Superscripts & Subscripts */
+.question-formatted-content .math-expr {
+  font-family: 'Cambria Math', 'Latin Modern Math', Georgia, serif;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.12em;
+  vertical-align: middle;
+}
+
+.question-formatted-content .math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  font-size: 0.88em;
+  line-height: 1.05;
+  margin: 0 0.2em;
+}
+
+.question-formatted-content .math-frac .math-num {
+  border-bottom: 1.25px solid currentColor;
+  padding: 0 0.25em 1px;
+}
+
+.question-formatted-content .math-frac .math-den {
+  padding: 1px 0.25em 0;
+}
+
+.question-formatted-content .math-binom .math-frac .math-num {
+  border-bottom: 0;
+  padding: 0 0.25em;
+}
+
+.question-formatted-content .math-sqrt {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.question-formatted-content .math-sqrt .math-radicand {
+  border-top: 1.25px solid currentColor;
+  padding: 0.22em 0.2em 0;
+}
+
+.question-formatted-content sup,
+.question-formatted-content sub {
+  font-size: 0.74em;
+  line-height: 0;
+  position: relative;
+}
+
+.question-formatted-content sup {
+  vertical-align: super;
+}
+
+.question-formatted-content sub {
+  vertical-align: sub;
+}
+
+/* Top-Layer Notification Stack (Modern Web Guidance Popover API + Fallback) */
+.lsc-toast-region[popover] {
+  position: fixed;
+  inset: auto;
+  top: 1rem;
+  right: 1rem;
+}
+
+.lsc-toast-region[popover]:is(:popover-open, .\:popover-open) {
+  display: flex;
+}
+
+@supports not selector(:popover-open) {
+  .lsc-toast-region[popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+.lsc-toast-region .lsc-toast-card {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lsc-toast-region .lsc-toast-card {
+    transition: none;
+  }
+}
+
+
+

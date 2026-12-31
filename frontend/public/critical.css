@@ -1,0 +1,79 @@
+/* LSC ExamHub — Above-the-Fold Critical CSS */
+:root {
+  --color-primary: #047857;
+  --color-primary-hover: #065f46;
+  --canvas: #f7f8fa;
+  --hero-bg: #f0fdf4;
+  --text-heading: #0f172a;
+  --text-body: #475569;
+  --surface: #ffffff;
+  --borderline: #e5e7eb;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--canvas);
+  color: var(--text-body);
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.lsc-navbar-critical {
+  height: 64px;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--borderline);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+}
+
+.lsc-hero-critical {
+  background-color: var(--hero-bg);
+  padding: 48px 16px;
+  text-align: center;
+}
+
+.lsc-hero-critical h1 {
+  color: var(--text-heading);
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 0 auto 14px;
+  max-width: 780px;
+}
+
+.lsc-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-primary);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 10px 18px;
+  border: 1px solid var(--color-primary);
+  text-decoration: none;
+}
+
+.lsc-btn-primary:hover {
+  background-color: var(--color-primary-hover);
+}

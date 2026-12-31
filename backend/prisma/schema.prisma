@@ -1,0 +1,1575 @@
+// ============================================================
+// LSC ExamHub - Comprehensive Prisma Schema (MySQL)
+// Learn Study Center Platform Database Specification
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------------------------------------
+// 1. User & Authentication Models
+// ------------------------------------------------------------
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  BRANCH_ADMIN
+  BRANCH_STAFF
+  EXAM_CONTROLLER
+  TEACHER
+  STUDENT
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  BLOCKED
+}
+
+enum BranchStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum ResourceScope {
+  GLOBAL
+  BRANCH
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  email         String         @unique
+  passwordHash  String
+  role          UserRole       @default(STUDENT)
+  status        UserStatus     @default(PENDING)
+  branchId      Int?
+  branch        Branch?        @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  lastLoginAt   DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  studentProfile StudentProfile?
+  teacherProfile TeacherProfile?
+  adminProfile   AdminProfile?
+  staffProfile   StaffProfile?
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+  posts          Post[]
+
+  creationRequestsSent     UserCreationRequest[] @relation("UserRequestsCreated")
+  creationRequestsReviewed UserCreationRequest[] @relation("UserRequestsReviewed")
+  creationRequestOrigin    UserCreationRequest[] @relation("UserCreatedFromRequest")
+
+  staffStudentAssignments     StaffStudentAssignment[]   @relation("StaffAssignedToStudents")
+  staffStudentAssignmentsMade StaffStudentAssignment[]   @relation("StaffStudentAssignmentsMade")
+  examControllerAssignments   ExamControllerAssignment[] @relation("ControllerAssignedToExams")
+  examAssignmentsMade         ExamControllerAssignment[] @relation("ExamAssignmentsMade")
+
+  contentDeletionRequestsSent     ContentDeletionRequest[] @relation("ContentDeletionRequestedBy")
+  contentDeletionRequestsReviewed ContentDeletionRequest[] @relation("ContentDeletionReviewedBy")
+  omrReviews                      OMRReview[]
+  createdBranches                 Branch[]                 @relation("BranchCreator")
+  processedBranchRequests         BranchRequest[]          @relation("BranchRequestProcessor")
+  createdCoupons                  Coupon[]                 @relation("CouponCreator")
+
+  @@index([branchId, role])
+  @@index([role, status])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model StudentProfile {
+  id                   Int              @id @default(autoincrement())
+  userId               Int              @unique
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentId            String           @unique // e.g. LSC2026-000001
+  fullName             String
+  fatherName           String?
+  motherName           String?
+  mobile               String
+  dateOfBirth          DateTime?
+  gender               String?
+  address              String?          @db.Text
+  aadhaarNo            String?
+  profileImage         String?   @db.Text
+  documentFile         String?   @db.Text
+  securityQuestion     String
+  securityAnswerHash   String
+
+  approvalStatus       UserStatus       @default(PENDING)
+  approvedBy           Int?
+  approvedAt           DateTime?
+  rejectionReason      String?
+
+  branchId             Int?
+  branch               Branch?          @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  classLevel           String?          // e.g. Class 5, Class 10
+  courseId             Int?
+  batchId              Int?
+  course               Course?          @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  batch                Batch?           @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  enrollments          StudentEnrollment[]
+  subscriptions        Subscription[]
+  payments             Payment[]
+  examAssignments      ExamAssignment[]
+  examAttempts         ExamAttempt[]
+  results              Result[]
+  retakeRequests       RetakeRequest[]
+  staffAssignments     StaffStudentAssignment[]
+  omrSheets            OMRSheet[]
+  omrResults           OMRResult[]
+  certificates         Certificate[]
+  onlineClassTargets   OnlineClassStudent[]
+  redeemedCoupons      Coupon[]         @relation("CouponRedeemer")
+  couponRedemptions    CouponRedemption[]
+
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  @@index([branchId, approvalStatus])
+  @@index([branchId, createdAt])
+  @@index([courseId, approvalStatus])
+  @@index([batchId, approvalStatus])
+  @@index([aadhaarNo])
+  @@index([createdAt])
+  @@map("student_profiles")
+}
+
+model TeacherProfile {
+  id                Int                       @id @default(autoincrement())
+  userId            Int                       @unique
+  user              User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branchId          Int?
+  branch            Branch?                   @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  fullName          String
+  mobile            String?
+  designation       String?
+  department        String?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  branchAssignments TeacherBranchAssignment[]
+
+  @@map("teacher_profiles")
+}
+
+model TeacherBranchAssignment {
+  id         Int            @id @default(autoincrement())
+  teacherId  Int
+  teacher    TeacherProfile @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  branchId   Int
+  branch     Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  isPrimary  Boolean        @default(false)
+  assignedAt DateTime       @default(now())
+  notes      String?        @db.Text
+
+  @@unique([teacherId, branchId])
+  @@map("teacher_branch_assignments")
+}
+
+model StaffProfile {
+  id              Int      @id @default(autoincrement())
+  userId          Int      @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branchId        Int?
+  branch          Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  fullName        String
+  mobile          String?
+  department      String?
+  designation     String?
+  permissionsJson String?  @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("staff_profiles")
+}
+
+model AdminProfile {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName  String
+  mobile    String?
+  roleTitle String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("admin_profiles")
+}
+
+// ------------------------------------------------------------
+// 2. Academic & Course Management Models
+// ------------------------------------------------------------
+
+enum EntityStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+model Course {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique
+  name        String
+  slug        String       @unique
+  description String?      @db.Text
+  duration          String?
+  price             Decimal      @default(0.00) @db.Decimal(10, 2)
+  originalPrice     Decimal?     @db.Decimal(10, 2)
+  customPriceLabel  String?
+  customPriceAmount Decimal?     @db.Decimal(10, 2)
+  showCustomPrice   Boolean      @default(false)
+  thumbnail         String?
+  classLevel  String?      // Target class / grade level, e.g. "Class 10" or null/ALL
+  status      EntityStatus  @default(ACTIVE)
+  branchId    Int?
+  branch      Branch?       @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  scope       ResourceScope @default(GLOBAL)
+  createdBy   Int?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  subjects    Subject[]
+  modules     CourseModule[]
+  batches     Batch[]
+  materials   CourseMaterial[]
+  students    StudentProfile[]
+  enrollments StudentEnrollment[]
+  exams         Exam[]
+  questions     Question[]
+  certificates  Certificate[]
+  onlineClasses OnlineClass[]
+  coupons       Coupon[]
+  payments      Payment[]
+
+  @@index([status, scope, classLevel])
+  @@index([branchId, status])
+  @@index([scope, status])
+  @@index([createdAt])
+  @@map("courses")
+}
+
+model Subject {
+  id          Int          @id @default(autoincrement())
+  courseId    Int?
+  course      Course?      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  classLevel  String?      // e.g. Class 5, Class 10, Grade 12
+  name        String
+  code        String?
+  description String?      @db.Text
+  sortOrder   Int          @default(0)
+  status      EntityStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  chapters    Chapter[]
+  materials   CourseMaterial[]
+  questions   Question[]
+  exams       Exam[]
+
+  @@map("subjects")
+}
+
+model Chapter {
+  id          Int          @id @default(autoincrement())
+  subjectId   Int
+  subject     Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title       String
+  description String?      @db.Text
+  sortOrder   Int          @default(0)
+  status      EntityStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  materials   CourseMaterial[]
+  questions   Question[]
+
+  @@map("chapters")
+}
+
+model CourseModule {
+  id          Int      @id @default(autoincrement())
+  courseId    Int
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title       String
+  description String?  @db.Text
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("course_modules")
+}
+
+model Batch {
+  id          Int          @id @default(autoincrement())
+  courseId    Int
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  name        String
+  code        String       @unique
+  startDate   DateTime?
+  endDate     DateTime?
+  schedule    String?
+  instructor  String?
+  status      EntityStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  students      StudentProfile[]
+  enrollments   StudentEnrollment[]
+  assignments   ExamAssignment[]
+  onlineClasses OnlineClass[]
+
+  @@map("batches")
+}
+
+model StudentEnrollment {
+  id         Int            @id @default(autoincrement())
+  studentId  Int
+  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId   Int
+  course     Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  batchId    Int?
+  batch      Batch?         @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  enrolledAt DateTime       @default(now())
+  status     EntityStatus   @default(ACTIVE)
+
+  @@unique([studentId, courseId])
+  @@index([studentId, status])
+  @@index([courseId, status])
+  @@index([batchId, status])
+  @@map("student_enrollments")
+}
+
+// ------------------------------------------------------------
+// 3. Learning Materials & LMS
+// ------------------------------------------------------------
+
+enum MaterialType {
+  PDF
+  IMAGE
+  VIDEO
+  DOCUMENT
+  LINK
+  TEXT
+}
+
+model CourseMaterial {
+  id             Int          @id @default(autoincrement())
+  courseId       Int
+  course         Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  classLevel     String?      // e.g. Class 5, Class 10
+  topic          String?      // e.g. History, Physics
+  subjectId      Int?
+  subject        Subject?     @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  chapterId      Int?
+  chapter        Chapter?     @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  title          String
+  description    String?      @db.Text
+  type           MaterialType @default(PDF)
+  filePath       String?
+  fileSize       Int?         // In bytes
+  mimeType       String?
+  isDownloadable Boolean      @default(true)
+  status         EntityStatus @default(ACTIVE)
+  uploadedBy     Int?
+  publishedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([status, classLevel])
+  @@index([createdAt])
+  @@map("course_materials")
+}
+
+// ------------------------------------------------------------
+// 4. Subscription & Manual Payment Models
+// ------------------------------------------------------------
+
+enum SubscriptionStatus {
+  PENDING
+  QUEUED
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  SUSPENDED
+}
+
+enum PaymentStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  REFUNDED
+}
+
+model SubscriptionPlan {
+  id             Int          @id @default(autoincrement())
+  name           String
+  code           String       @unique
+  badge          String?      // e.g. "Most Valuable", "Most Popular", "Best Value"
+  description       String?      @db.Text
+  price             Decimal      @db.Decimal(10, 2)
+  originalPrice     Decimal?     @db.Decimal(10, 2)
+  customPriceLabel  String?
+  customPriceAmount Decimal?     @db.Decimal(10, 2)
+  showCustomPrice   Boolean      @default(false)
+  durationDays      Int
+  hasNotesAccess Boolean      @default(true)
+  maxExams       Int          @default(100)
+  features       String?      @db.Text // JSON or comma-separated list
+  status         EntityStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  subscriptions  Subscription[]
+  payments       Payment[]
+
+  @@map("subscription_plans")
+}
+
+model Subscription {
+  id             Int                @id @default(autoincrement())
+  studentId      Int
+  student        StudentProfile     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  branchId       Int?
+  branch         Branch?            @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  planId         Int
+  plan           SubscriptionPlan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+  startDate      DateTime           @default(now())
+  endDate        DateTime
+  status         SubscriptionStatus @default(ACTIVE)
+  paymentId      Int?
+  payment        Payment?           @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  activatedBy    Int?
+  activatedAt    DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([studentId, status, endDate])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id               Int            @id @default(autoincrement())
+  paymentReference String         @unique // e.g. PAY-2026-0001
+  studentId        Int
+  student          StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  branchId         Int?
+  branch           Branch?        @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  planId           Int?
+  plan             SubscriptionPlan? @relation(fields: [planId], references: [id], onDelete: Restrict)
+  courseId         Int?
+  course           Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  couponId         Int?
+  coupon           Coupon?        @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  couponCode       String?
+  originalAmount   Decimal?       @db.Decimal(10, 2)
+  discountAmount   Decimal?       @db.Decimal(10, 2)
+  amount           Decimal        @db.Decimal(10, 2)
+  paymentMethod    String         // UPI, Bank Transfer, Cash, Card
+  transactionId    String?        // Bank / UPI ref
+  paymentDate      DateTime       @default(now())
+  proofFile        String?        // Uploaded screenshot / receipt
+  status           PaymentStatus  @default(PENDING)
+  verifiedBy       Int?
+  verifiedAt       DateTime?
+  rejectionReason  String?
+  internalNotes    String?        @db.Text
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  subscriptions     Subscription[]
+  couponRedemptions CouponRedemption[]
+
+  @@index([status, createdAt])
+  @@index([branchId, status])
+  @@index([transactionId, status])
+  @@index([studentId, status])
+  @@map("payments")
+}
+
+// ------------------------------------------------------------
+// 5. Question Bank & Snapshots
+// ------------------------------------------------------------
+
+enum QuestionType {
+  MCQ_SINGLE
+  MCQ_MULTIPLE
+  TRUE_FALSE
+  SHORT_ANSWER
+  LONG_ANSWER
+  IMAGE_BASED
+}
+
+enum DifficultyLevel {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model Question {
+  id            Int             @id @default(autoincrement())
+  questionCode  String          @unique // e.g. Q-2026-001
+  courseId      Int?
+  course        Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  classLevel    String?         // e.g. Class 5, Class 10
+  topic         String?         // e.g. History, Physics
+  subjectId     Int?
+  subject       Subject?        @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  chapterId     Int?
+  chapter       Chapter?        @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  questionType  QuestionType    @default(MCQ_SINGLE)
+  questionText  String          @db.Text
+  questionImage String?
+  marks         Decimal         @default(1.00) @db.Decimal(5, 2)
+  negativeMarks Decimal         @default(0.00) @db.Decimal(5, 2)
+  difficulty    DifficultyLevel @default(MEDIUM)
+  explanation   String?         @db.Text
+  examOnly      Boolean         @default(false) // true when created inside an exam; hidden from student bank until exam ends
+  status        EntityStatus    @default(ACTIVE)
+  version       Int             @default(1)
+  createdBy     Int?
+  updatedBy     Int?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  options       QuestionOption[]
+  versions      QuestionVersion[]
+  examQuestions ExamQuestion[]
+  studentAnswers StudentAnswer[]
+
+  @@index([status, classLevel, difficulty])
+  @@index([examOnly, status])
+  @@index([createdAt])
+  @@map("questions")
+}
+
+model QuestionOption {
+  id          Int      @id @default(autoincrement())
+  questionId  Int
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  optionKey   String   // A, B, C, D
+  optionText  String   @db.Text
+  optionImage String?
+  isCorrect   Boolean  @default(false)
+  sortOrder   Int      @default(0)
+
+  @@map("question_options")
+}
+
+model QuestionVersion {
+  id                  Int      @id @default(autoincrement())
+  questionId          Int
+  question            Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  version             Int
+  questionText        String   @db.Text
+  optionsJson         String   @db.Text
+  correctAnswersJson  String   @db.Text
+  marks               Decimal  @db.Decimal(5, 2)
+  negativeMarks       Decimal  @db.Decimal(5, 2)
+  createdAt           DateTime @default(now())
+
+  @@map("question_versions")
+}
+
+// ------------------------------------------------------------
+// 6. Examination, Scheduling & Assignments
+// ------------------------------------------------------------
+
+enum ExamStatus {
+  DRAFT
+  SCHEDULED
+  LIVE
+  ENDED
+  PUBLISHED
+  ARCHIVED
+}
+
+model Exam {
+  id                   Int                  @id @default(autoincrement())
+  examCode             String               @unique // e.g. EXAM-2026-001
+  title                String
+  description          String?              @db.Text
+  instructions         String?              @db.Text
+  courseId             Int?
+  course               Course?              @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  subjectId            Int?
+  subject              Subject?             @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  durationMinutes      Int                  @default(60)
+  totalMarks           Decimal              @default(100.00) @db.Decimal(6, 2)
+  passMarks            Decimal              @default(40.00) @db.Decimal(6, 2)
+  negativeMarking      Boolean              @default(false)
+  questionRandomization Boolean             @default(true)
+  optionRandomization   Boolean             @default(true)
+  showImmediateResult   Boolean             @default(true)
+  allowedAttempts      Int                  @default(1)
+  startAt              DateTime?
+  endAt                DateTime?
+  status               ExamStatus           @default(DRAFT)
+  branchId             Int?
+  branch               Branch?              @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  scope                ResourceScope        @default(GLOBAL)
+  candidateMode        String               @default("COURSE") // COURSE | SUBSCRIPTION | SELECTED_STUDENTS
+  targetPlanId         Int?
+  createdBy            Int?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  securitySetting      ExamSecuritySetting?
+  examQuestions        ExamQuestion[]
+  assignments          ExamAssignment[]
+  attempts             ExamAttempt[]
+  results              Result[]
+  retakeRequests       RetakeRequest[]
+  omrTemplates         OMRTemplate[]
+  omrSheets            OMRSheet[]
+  omrAnswerKeys        OMRAnswerKey[]
+  omrResults           OMRResult[]
+  controllerAssignments ExamControllerAssignment[]
+
+  @@index([status, scope, branchId])
+  @@index([createdAt])
+  @@map("exams")
+}
+
+model ExamSecuritySetting {
+  id                   Int     @id @default(autoincrement())
+  examId               Int     @unique
+  exam                 Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  fullscreenRequired   Boolean @default(true)
+  tabSwitchDetection   Boolean @default(true)
+  windowBlurDetection  Boolean @default(true)
+  copyDisabled         Boolean @default(true)
+  pasteDisabled        Boolean @default(true)
+  contextMenuDisabled  Boolean @default(true)
+  maxViolations        Int     @default(3)
+  autoSubmitOnViolation Boolean @default(true)
+
+  @@map("exam_security_settings")
+}
+
+model ExamQuestion {
+  id             Int      @id @default(autoincrement())
+  examId         Int
+  exam           Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  questionId     Int
+  question       Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionNumber Int
+  marks          Decimal  @db.Decimal(5, 2)
+  negativeMarks  Decimal  @default(0.00) @db.Decimal(5, 2)
+  sortOrder      Int      @default(0)
+
+  @@unique([examId, questionId])
+  @@map("exam_questions")
+}
+
+model ExamAssignment {
+  id                     Int            @id @default(autoincrement())
+  examId                 Int
+  exam                   Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId              Int
+  student                StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  batchId                Int?
+  batch                  Batch?         @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  assignedAt             DateTime       @default(now())
+  specialDurationMinutes Int?
+  status                 String         @default("ASSIGNED") // ASSIGNED, STARTED, COMPLETED, EXPIRED
+
+  @@unique([examId, studentId])
+  @@map("exam_assignments")
+}
+
+// ------------------------------------------------------------
+// 7. Exam Attempts, Autosave, Events & Evaluation
+// ------------------------------------------------------------
+
+enum AttemptStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+  EXPIRED
+  CANCELLED
+  UNDER_REVIEW
+}
+
+model ExamAttempt {
+  id               Int             @id @default(autoincrement())
+  examId           Int
+  exam             Exam            @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId        Int
+  student          StudentProfile  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  attemptNumber    Int             @default(1)
+  startedAt        DateTime        @default(now())
+  expiresAt        DateTime        // Server authoritative expiration time
+  submittedAt      DateTime?
+  status           AttemptStatus   @default(IN_PROGRESS)
+  score            Decimal?        @db.Decimal(6, 2)
+  totalMarks       Decimal?        @db.Decimal(6, 2)
+  percentage       Decimal?        @db.Decimal(5, 2)
+  correctCount     Int             @default(0)
+  wrongCount       Int             @default(0)
+  unansweredCount  Int             @default(0)
+  violationCount   Int             @default(0)
+  submissionReason String?         // MANUAL, TIMEOUT, SECURITY_VIOLATION, ADMIN
+  ipAddress        String?
+  userAgent        String?         @db.Text
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  answers          StudentAnswer[]
+  events           ExamEvent[]
+  results          Result[]
+  evaluations      SubjectiveEvaluation[]
+  retakeRequests   RetakeRequest[]
+
+  @@index([examId, studentId, status])
+  @@map("exam_attempts")
+}
+
+model StudentAnswer {
+  id               Int             @id @default(autoincrement())
+  attemptId        Int
+  attempt          ExamAttempt     @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId       Int
+  question         Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOptionId Int?
+  selectedOptionKey String?        // A, B, C, D
+  answerText       String?         @db.Text // For subjective answers
+  isMarkedForReview Boolean        @default(false)
+  isCorrect        Boolean?
+  marksAwarded     Decimal?        @db.Decimal(5, 2)
+  answeredAt       DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  evaluations      SubjectiveEvaluation[]
+
+  @@unique([attemptId, questionId])
+  @@map("student_answers")
+}
+
+model SubjectiveEvaluation {
+  id              Int            @id @default(autoincrement())
+  attemptId       Int
+  attempt         ExamAttempt    @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId      Int
+  studentAnswerId Int
+  studentAnswer   StudentAnswer  @relation(fields: [studentAnswerId], references: [id], onDelete: Cascade)
+  maxMarks        Decimal        @db.Decimal(5, 2)
+  awardedMarks    Decimal        @db.Decimal(5, 2)
+  feedback        String?        @db.Text
+  evaluatedBy     Int?
+  evaluatedAt     DateTime       @default(now())
+
+  @@map("subjective_evaluations")
+}
+
+model ExamEvent {
+  id         Int         @id @default(autoincrement())
+  attemptId  Int
+  attempt    ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  studentId  Int
+  eventType  String      // TAB_SWITCH, WINDOW_BLUR, FULLSCREEN_EXIT, COPY_ATTEMPT, PASTE_ATTEMPT, NETWORK_DISCONNECT, AUTO_SUBMITTED
+  eventTime  DateTime    @default(now())
+  metadata   String?     @db.Text
+  ipAddress  String?
+  userAgent  String?     @db.Text
+
+  @@map("exam_events")
+}
+
+// ------------------------------------------------------------
+// 8. Results & Retakes
+// ------------------------------------------------------------
+
+enum ResultStatus {
+  PASSED
+  FAILED
+  UNDER_REVIEW
+}
+
+model Result {
+  id               Int            @id @default(autoincrement())
+  attemptId        Int            @unique
+  attempt          ExamAttempt    @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  studentId        Int
+  student          StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  examId           Int
+  exam             Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  totalMarks       Decimal        @db.Decimal(6, 2)
+  obtainedMarks    Decimal        @db.Decimal(6, 2)
+  percentage       Decimal        @db.Decimal(5, 2)
+  correctCount     Int            @default(0)
+  wrongCount       Int            @default(0)
+  unansweredCount  Int            @default(0)
+  negativeMarks    Decimal        @default(0.00) @db.Decimal(5, 2)
+  subjectiveMarks  Decimal        @default(0.00) @db.Decimal(5, 2)
+  finalScore       Decimal        @db.Decimal(6, 2)
+  grade            String?
+  resultStatus     ResultStatus   @default(PASSED)
+  isPublished      Boolean        @default(true)
+  publishedAt      DateTime?      @default(now())
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([studentId, isPublished])
+  @@index([resultStatus, createdAt])
+  @@map("results")
+}
+
+enum RetakeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  USED
+  EXPIRED
+}
+
+model RetakeRequest {
+  id               Int            @id @default(autoincrement())
+  studentId        Int
+  student          StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  examId           Int
+  exam             Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  attemptId        Int?
+  attempt          ExamAttempt?   @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  reason           String         @db.Text
+  status           RetakeStatus   @default(PENDING)
+  extraTimeMinutes Int?           @default(0)
+  reviewedBy       Int?
+  reviewedAt       DateTime?
+  adminComment     String?        @db.Text
+  requestedAt      DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([status, requestedAt])
+  @@map("retake_requests")
+}
+
+// ------------------------------------------------------------
+// 9. OMR Subsystem
+// ------------------------------------------------------------
+
+enum OMRScanStatus {
+  UPLOADED
+  QUEUED
+  PROCESSING
+  PROCESSED
+  REVIEW_REQUIRED
+  VERIFIED
+  FAILED
+}
+
+model OMRTemplate {
+  id                 Int          @id @default(autoincrement())
+  name               String
+  code               String?      @unique // e.g. TPL-2026-MATH50
+  description        String?      @db.Text
+  pageSize           String       @default("A4") // A4, A5, LETTER, CUSTOM
+  orientation        String       @default("PORTRAIT") // PORTRAIT, LANDSCAPE
+  width              Int          @default(210) // mm
+  height             Int          @default(297) // mm
+  dpi                Int          @default(300)
+  numberOfPages      Int          @default(1)
+  questionsCount     Int          @default(50) // 10 to 200
+  optionsCount       Int          @default(4) // 2 to 6
+  studentIdEnabled   Boolean      @default(true)
+  studentNameEnabled Boolean      @default(true)
+  rollNumberEnabled  Boolean      @default(true)
+  batchEnabled       Boolean      @default(true)
+  dateEnabled        Boolean      @default(true)
+  setsEnabled        Boolean      @default(true)
+  availableSets      String       @default("A,B,C,D")
+  status             String       @default("ACTIVE") // DRAFT, ACTIVE, ARCHIVED
+  examId             Int?
+  exam               Exam?        @relation(fields: [examId], references: [id], onDelete: SetNull)
+  branchId           Int?
+  branch             Branch?      @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  layoutConfig       String?      @db.Text
+  createdBy          Int?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  versions           OMRTemplateVersion[]
+  omrSheets          OMRSheet[]
+  answerKeys         OMRAnswerKey[]
+  results            OMRResult[]
+
+  @@map("omr_templates")
+}
+
+model OMRTemplateVersion {
+  id                 Int          @id @default(autoincrement())
+  templateId         Int
+  template           OMRTemplate  @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  versionNumber      Int          @default(1)
+  layoutDefinition   String       @db.Text // Full JSON coordinate geometry
+  questionLayout     String?      @db.Text
+  optionLayout       String?      @db.Text
+  fieldLayout        String?      @db.Text
+  markerLayout       String?      @db.Text
+  status             String       @default("ACTIVE") // DRAFT, ACTIVE, ARCHIVED
+  createdAt          DateTime     @default(now())
+  createdBy          Int?
+
+  questions          OMRQuestion[]
+  sheets             OMRSheet[]
+  answerKeys         OMRAnswerKey[]
+  results            OMRResult[]
+
+  @@unique([templateId, versionNumber])
+  @@map("omr_template_versions")
+}
+
+model OMRQuestion {
+  id                 Int                @id @default(autoincrement())
+  templateVersionId  Int
+  templateVersion    OMRTemplateVersion @relation(fields: [templateVersionId], references: [id], onDelete: Cascade)
+  questionNumber     Int
+  pageNumber         Int                @default(1)
+  section            String?
+  x                  Decimal            @db.Decimal(8, 2)
+  y                  Decimal            @db.Decimal(8, 2)
+  width              Decimal            @db.Decimal(8, 2)
+  height             Decimal            @db.Decimal(8, 2)
+  optionCount        Int                @default(4)
+  marks              Decimal            @default(1.00) @db.Decimal(5, 2)
+  negativeMarks      Decimal            @default(0.25) @db.Decimal(5, 2)
+  createdAt          DateTime           @default(now())
+
+  options            OMROption[]
+
+  @@map("omr_questions")
+}
+
+model OMROption {
+  id                 Int         @id @default(autoincrement())
+  questionId         Int
+  question           OMRQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  optionLabel        String      // A, B, C, D
+  x                  Decimal     @db.Decimal(8, 2)
+  y                  Decimal     @db.Decimal(8, 2)
+  width              Decimal     @db.Decimal(8, 2)
+  height             Decimal     @db.Decimal(8, 2)
+  bubbleShape        String      @default("CIRCLE")
+
+  @@map("omr_options")
+}
+
+model OMRAnswerKey {
+  id                 Int                 @id @default(autoincrement())
+  examId             Int?
+  exam               Exam?               @relation(fields: [examId], references: [id], onDelete: SetNull)
+  templateId         Int
+  template           OMRTemplate         @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  templateVersionId  Int?
+  templateVersion    OMRTemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: SetNull)
+  questionSet        String              @default("A") // A, B, C, D
+  name               String
+  isActive           Boolean             @default(true)
+  createdBy          Int?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  items              OMRAnswerKeyItem[]
+
+  @@map("omr_answer_keys")
+}
+
+model OMRAnswerKeyItem {
+  id                 Int          @id @default(autoincrement())
+  answerKeyId        Int
+  answerKey          OMRAnswerKey @relation(fields: [answerKeyId], references: [id], onDelete: Cascade)
+  questionNumber     Int
+  correctOption      String       // A, B, C, D
+  marks              Decimal      @default(1.00) @db.Decimal(5, 2)
+  negativeMarks      Decimal      @default(0.25) @db.Decimal(5, 2)
+
+  @@unique([answerKeyId, questionNumber])
+  @@map("omr_answer_key_items")
+}
+
+model OMRSheet {
+  id                 Int                 @id @default(autoincrement())
+  templateId         Int
+  template           OMRTemplate         @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  templateVersionId  Int?
+  templateVersion    OMRTemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: SetNull)
+  examId             Int?
+  exam               Exam?               @relation(fields: [examId], references: [id], onDelete: SetNull)
+  studentId          Int?
+  student            StudentProfile?     @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  sheetCode          String              @unique // Barcode/identifier e.g. LSC-OMR-2026-000001
+  questionSet        String              @default("A")
+  pageCount          Int                 @default(1)
+  generatedFile      String?
+  status             String              @default("GENERATED")
+  createdAt          DateTime            @default(now())
+  createdBy          Int?
+
+  scans              OMRScanUpload[]
+  results            OMRResult[]
+
+  @@map("omr_sheets")
+}
+
+model OMRScanUpload {
+  id                 Int           @id @default(autoincrement())
+  omrSheetId         Int?
+  omrSheet           OMRSheet?     @relation(fields: [omrSheetId], references: [id], onDelete: SetNull)
+  filePath           String?
+  uploadedFile       String?
+  originalFileName   String?
+  mimeType           String?
+  fileSize           Int?
+  width              Int?
+  height             Int?
+  pageNumber         Int           @default(1)
+  studentIdDetected  String?
+  questionSetDetected String?
+  processingStatus   OMRScanStatus @default(UPLOADED)
+  confidenceScore    Decimal?      @db.Decimal(5, 2)
+  rawDetectionsJson  String?       @db.Text
+  errorMessage       String?
+  uploadedBy         Int?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  answers            OMRAnswer[]
+  reviews            OMRReview[]
+
+  @@map("omr_scans")
+}
+
+model OMRAnswer {
+  id               Int           @id @default(autoincrement())
+  scanId           Int
+  scan             OMRScanUpload @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  questionNumber   Int
+  detectedOption   String?       // A, B, C, D
+  confidence       Decimal       @db.Decimal(5, 2)
+  markIntensity    Decimal?      @db.Decimal(5, 2)
+  status           String        @default("VALID") // VALID, UNANSWERED, MULTIPLE_MARK, LOW_CONFIDENCE
+  isBlank          Boolean       @default(false)
+  isMultiple       Boolean       @default(false)
+  isManualVerified Boolean       @default(false)
+  verifiedOption   String?
+  verifiedBy       Int?
+  verifiedAt       DateTime?
+
+  @@map("omr_answers")
+}
+
+model OMRReview {
+  id               Int           @id @default(autoincrement())
+  scanId           Int
+  scan             OMRScanUpload @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  reviewerId       Int
+  reviewer         User          @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
+  status           String        @default("PENDING") // PENDING, APPROVED, REJECTED
+  reviewNote       String?       @db.Text
+  reviewedAt       DateTime?
+  createdAt        DateTime      @default(now())
+
+  corrections      OMRCorrection[]
+
+  @@map("omr_reviews")
+}
+
+model OMRCorrection {
+  id               Int         @id @default(autoincrement())
+  reviewId         Int
+  review           OMRReview   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  questionNumber   Int
+  originalAnswer   String?
+  correctedAnswer  String?
+  reason           String?
+  correctedBy      Int
+  createdAt        DateTime    @default(now())
+
+  @@map("omr_corrections")
+}
+
+model OMRResult {
+  id               Int                 @id @default(autoincrement())
+  omrSheetId       Int?
+  omrSheet         OMRSheet?           @relation(fields: [omrSheetId], references: [id], onDelete: SetNull)
+  examId           Int
+  exam             Exam                @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId        Int
+  student          StudentProfile      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  templateId       Int?
+  template         OMRTemplate?        @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  templateVersionId Int?
+  templateVersion  OMRTemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: SetNull)
+  questionSet      String              @default("A")
+  totalQuestions   Int
+  correctAnswers   Int                 @default(0)
+  wrongAnswers     Int                 @default(0)
+  unanswered       Int                 @default(0)
+  multipleMarks    Int                 @default(0)
+  invalidAnswers   Int                 @default(0)
+  positiveMarks    Decimal             @default(0.00) @db.Decimal(6, 2)
+  negativeMarks    Decimal             @default(0.00) @db.Decimal(6, 2)
+  finalMarks       Decimal             @default(0.00) @db.Decimal(6, 2)
+  percentage       Decimal             @default(0.00) @db.Decimal(5, 2)
+  status           String              @default("DRAFT") // DRAFT, REVIEWED, APPROVED, PUBLISHED
+  resultId         Int?                // Links to existing Result model when published!
+  reviewedBy       Int?
+  reviewedAt       DateTime?
+  publishedAt      DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@map("omr_results")
+}
+
+model OMRSetting {
+  id               Int      @id @default(autoincrement())
+  key              String   @unique
+  value            String   @db.Text
+  category         String   @default("GENERAL") // GENERAL, DETECTION, PROCESSING, SCORING, UPLOAD
+  updatedAt        DateTime @updatedAt
+
+  @@map("omr_settings")
+}
+
+// ------------------------------------------------------------
+// 10. System Administration, Audit Logging & Notifications
+// ------------------------------------------------------------
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branchId  Int?
+  branch    Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  title     String
+  message   String   @db.Text
+  type      String   @default("INFO") // INFO, SUCCESS, WARNING, CRITICAL
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  actorId     Int?
+  actor       User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  branchId    Int?
+  branch      Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  actorName   String
+  actorRole   String
+  action      String   // e.g. STUDENT_APPROVED, PAYMENT_VERIFIED, EXAM_PUBLISHED
+  entityType  String   // USER, STUDENT, PAYMENT, EXAM, RESULT, QUESTION, BRANCH
+  entityId    String?
+  beforeState String?  @db.Text
+  afterState  String?  @db.Text
+  ipAddress   String?
+  userAgent   String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([action, createdAt])
+  @@index([entityType, createdAt])
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique
+  value       String   @db.Text
+  description String?
+  category    String   @default("GENERAL") // GENERAL, EXAM, SECURITY, BRANDING
+  isPublic    Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+// ------------------------------------------------------------
+// 11. User Creation Requests (Admin to Super Admin Workflow)
+// ------------------------------------------------------------
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model UserCreationRequest {
+  id                Int           @id @default(autoincrement())
+  requestedRole     UserRole
+  fullName          String
+  email             String
+  mobile            String?
+  notes             String?       @db.Text
+  temporaryPassword String?
+  status            RequestStatus @default(PENDING)
+
+  requestedById     Int
+  requestedBy       User          @relation("UserRequestsCreated", fields: [requestedById], references: [id], onDelete: Cascade)
+
+  reviewedById      Int?
+  reviewedBy        User?         @relation("UserRequestsReviewed", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt        DateTime?
+  rejectionReason   String?       @db.Text
+
+  createdUserId     Int?
+  createdUser       User?         @relation("UserCreatedFromRequest", fields: [createdUserId], references: [id], onDelete: SetNull)
+
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@map("user_creation_requests")
+}
+
+// ------------------------------------------------------------
+// 12. Staff & Exam Controller Assignments
+// ------------------------------------------------------------
+
+model StaffStudentAssignment {
+  id           Int            @id @default(autoincrement())
+  staffId      Int
+  staff        User           @relation("StaffAssignedToStudents", fields: [staffId], references: [id], onDelete: Cascade)
+  studentId    Int
+  student      StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  assignedById Int
+  assignedBy   User           @relation("StaffStudentAssignmentsMade", fields: [assignedById], references: [id], onDelete: Cascade)
+  assignedAt   DateTime       @default(now())
+  notes        String?        @db.Text
+
+  @@unique([staffId, studentId])
+  @@map("staff_student_assignments")
+}
+
+model ExamControllerAssignment {
+  id           Int      @id @default(autoincrement())
+  controllerId Int
+  controller   User     @relation("ControllerAssignedToExams", fields: [controllerId], references: [id], onDelete: Cascade)
+  examId       Int
+  exam         Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  assignedById Int
+  assignedBy   User     @relation("ExamAssignmentsMade", fields: [assignedById], references: [id], onDelete: Cascade)
+  assignedAt   DateTime @default(now())
+  notes        String?  @db.Text
+
+  @@unique([controllerId, examId])
+  @@map("exam_controller_assignments")
+}
+
+// ------------------------------------------------------------
+// 13. Question & Study Material Deletion Requests
+// ------------------------------------------------------------
+
+model ContentDeletionRequest {
+  id            Int           @id @default(autoincrement())
+  contentType   String        // 'QUESTION' or 'MATERIAL'
+  contentId     Int
+  itemTitle     String?
+  itemDetails   String?       @db.Text
+  reason        String        @db.Text
+  status        RequestStatus @default(PENDING) // PENDING, APPROVED, REJECTED
+
+  requestedById Int
+  requestedBy   User          @relation("ContentDeletionRequestedBy", fields: [requestedById], references: [id], onDelete: Cascade)
+
+  reviewedById  Int?
+  reviewedBy    User?         @relation("ContentDeletionReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt    DateTime?
+  reviewNotes   String?       @db.Text
+
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@map("content_deletion_requests")
+}
+
+// ------------------------------------------------------------
+// 14. Academic Target Classes / Grade Levels
+// ------------------------------------------------------------
+
+model AcademicClass {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique // e.g. "Class 1", "Class 10", "Grade 12", "Undergraduate"
+  code        String?      // e.g. "CLS-10"
+  description String?      @db.Text
+  sortOrder   Int          @default(0)
+  status      EntityStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@map("academic_classes")
+}
+
+// ------------------------------------------------------------
+// 15. Multi-Branch System Architecture
+// ------------------------------------------------------------
+
+model Branch {
+  id             Int          @id @default(autoincrement())
+  branchCode     String       @unique // e.g. BR-AMTALA, BR-KOLKATA
+  registrationId String?      @unique // Unique Branch Registration Certificate ID
+  branchType     String       @default("PHYSICAL") // PHYSICAL | VIRTUAL
+  name           String
+  slug           String       @unique
+  description    String?      @db.Text
+  email          String?
+  phone          String?
+  alternatePhone String?
+  address        String?      @db.Text
+  city           String?
+  district       String?
+  state          String?
+  country        String?      @default("India")
+  postalCode     String?
+  logo           String?
+  coverImage     String?
+  openingDate    DateTime?
+  workingHours   String?
+  status         BranchStatus @default(ACTIVE)
+  createdBy      Int?
+  creator        User?        @relation("BranchCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  users              User[]
+  studentProfiles    StudentProfile[]
+  teacherProfiles    TeacherProfile[]
+  staffProfiles      StaffProfile[]
+  teacherAssignments TeacherBranchAssignment[]
+  courses            Course[]
+  exams              Exam[]
+  omrTemplates       OMRTemplate[]
+  payments           Payment[]
+  subscriptions      Subscription[]
+  posts              Post[]
+  auditLogs          AuditLog[]
+  notifications      Notification[]
+  certificates       Certificate[]
+  onlineClasses      OnlineClass[]
+  branchRequests     BranchRequest[]
+  coupons            Coupon[]
+
+  @@map("branches")
+}
+
+model BranchRequest {
+  id               Int       @id @default(autoincrement())
+  trackingId       String    @unique
+  applicantName    String
+  email            String
+  mobile           String
+  branchOption     String    @default("PHYSICAL") // PHYSICAL | VIRTUAL
+  status           String    @default("PENDING")  // PENDING | UNDER_REVIEW | APPROVED | REJECTED
+  registrationId   String?   @unique
+  branchId         Int?
+  branch           Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  processedById    Int?
+  processedBy      User?     @relation("BranchRequestProcessor", fields: [processedById], references: [id], onDelete: SetNull)
+  processedByName  String?
+  processedByEmail String?
+  reviewNotes      String?   @db.Text
+  rejectionReason  String?   @db.Text
+  processedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([trackingId])
+  @@index([status])
+  @@map("branch_requests")
+}
+
+model Post {
+  id                     Int           @id @default(autoincrement())
+  branchId               Int?
+  branch                 Branch?       @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  authorId               Int
+  author                 User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title                  String
+  slug                   String        @unique
+  content                String        @db.Text
+  featuredImage          String?       @db.Text
+  category               String        @default("ANNOUNCEMENT") // ANNOUNCEMENT, NOTICE, EVENT, EXAM_ANNOUNCEMENT, COURSE_ANNOUNCEMENT, STUDENT_NOTICE, EDUCATIONAL_POST, BRANCH_NEWS
+  scope                  ResourceScope @default(BRANCH) // GLOBAL or BRANCH
+  showOnPublicFrontend   Boolean       @default(false)
+  targetRoles            String        @default("[\"ALL\"]") @db.Text // JSON array: ["ALL"] or ["BRANCH_ADMIN","STUDENT","TEACHER","STAFF"]
+  displayMode            String        @default("EVERY_LOGIN") // EVERY_LOGIN | TIME_INTERVAL
+  displayIntervalMinutes Int?          // Interval in minutes when displayMode == TIME_INTERVAL
+  status                 EntityStatus  @default(ACTIVE) // DRAFT, ACTIVE (PUBLISHED), ARCHIVED
+  publishedAt            DateTime?     @default(now())
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  @@index([status, scope, showOnPublicFrontend])
+  @@index([publishedAt])
+  @@map("posts")
+}
+
+model Certificate {
+  id              Int            @id @default(autoincrement())
+  certificateCode String         @unique
+  studentId       Int
+  student         StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId        Int?
+  course          Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  branchId        Int?
+  branch          Branch?        @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  title           String         @default("Course Completion Certificate")
+  sourceType      String         @default("UPLOAD") // UPLOAD | LINK
+  certificateUrl  String         @db.Text
+  remarks         String?        @db.Text
+  issuedById      Int?
+  issuedAt        DateTime       @default(now())
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@map("certificates")
+}
+
+model OnlineClass {
+  id                  Int                  @id @default(autoincrement())
+  title               String
+  description         String?              @db.Text
+  meetingLink         String               @db.Text
+  scheduledAt         DateTime
+  durationMinutes     Int                  @default(60)
+  unlockBeforeMinutes Int                  @default(5)
+  classLevel          String?
+  courseId            Int?
+  course              Course?              @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  batchId             Int?
+  batch               Batch?               @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  branchId            Int?
+  branch              Branch?              @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  targetMode          String               @default("FILTERED") // FILTERED | SELECTED_STUDENTS
+  instructorName      String?
+  status              String               @default("SCHEDULED") // SCHEDULED | COMPLETED | CANCELLED
+  createdBy           Int?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  targetStudents      OnlineClassStudent[]
+
+  @@index([branchId, status, scheduledAt])
+  @@index([courseId, batchId])
+  @@map("online_classes")
+}
+
+model OnlineClassStudent {
+  id            Int            @id @default(autoincrement())
+  onlineClassId Int
+  onlineClass   OnlineClass    @relation(fields: [onlineClassId], references: [id], onDelete: Cascade)
+  studentId     Int
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt     DateTime       @default(now())
+
+  @@unique([onlineClassId, studentId])
+  @@index([studentId])
+  @@map("online_class_students")
+}
+
+// ------------------------------------------------------------
+// 19. Public Contact Inquiries
+// ------------------------------------------------------------
+model ContactInquiry {
+  id             Int       @id @default(autoincrement())
+  inquiryCode    String    @unique
+  fullName       String
+  email          String
+  mobile         String
+  subject        String
+  message        String    @db.Text
+  status         String    @default("NEW") // NEW, IN_PROGRESS, RESOLVED, CLOSED
+  adminNote      String?   @db.Text
+  resolvedByName String?
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@map("contact_inquiries")
+}
+
+// ------------------------------------------------------------
+// 20. Course Discount Coupons
+// ------------------------------------------------------------
+enum CouponDiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum CouponStatus {
+  ACTIVE
+  USED
+  INACTIVE
+  EXPIRED
+}
+
+model Coupon {
+  id                  Int                @id @default(autoincrement())
+  code                String             @unique
+  batchGroupCode      String?
+  courseId            Int
+  course              Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  branchId            Int?
+  branch              Branch?            @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  scope               ResourceScope      @default(GLOBAL)
+  discountType        CouponDiscountType @default(PERCENTAGE)
+  discountValue       Decimal            @db.Decimal(10, 2)
+  maxUses             Int                @default(1)
+  usedCount           Int                @default(0)
+  maxUsesPerUser      Int                @default(1)
+  status              CouponStatus       @default(ACTIVE)
+  expiresAt           DateTime?
+  note                String?
+  createdById         Int?
+  createdBy           User?              @relation("CouponCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdByRole       String?
+  redeemedByStudentId Int?
+  redeemedByStudent   StudentProfile?    @relation("CouponRedeemer", fields: [redeemedByStudentId], references: [id], onDelete: SetNull)
+  redeemedAt          DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  payments            Payment[]
+  redemptions         CouponRedemption[]
+
+  @@index([courseId, status])
+  @@index([branchId, status])
+  @@index([batchGroupCode])
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id              Int            @id @default(autoincrement())
+  couponId        Int
+  coupon          Coupon         @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  studentId       Int
+  student         StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId        Int
+  paymentId       Int?
+  payment         Payment?       @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  discountApplied Decimal        @db.Decimal(10, 2)
+  finalPaidAmount Decimal        @db.Decimal(10, 2)
+  status          String         @default("APPLIED") // APPLIED | RELEASED
+  redeemedAt      DateTime       @default(now())
+
+  @@index([couponId, studentId, status])
+  @@index([paymentId])
+  @@map("coupon_redemptions")
+}
+

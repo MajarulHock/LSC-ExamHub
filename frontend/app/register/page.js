@@ -1,0 +1,2282 @@
+// ============================================================
+// LSC ExamHub - Comprehensive Student Admission Registration Wizard
+// 3-Section Admission Flow:
+// Section 1: Personal Details (Full name, Father's name, Mother's name,
+//            DOB, Gender, Residential address, Email, Mobile [10 digits],
+//            Aadhaar No [12 digits], and Account Password Credentials)
+// Section 2: Course Selection (Branch, Enrolled Class, Program/Course
+//            filtered by Enrolled Class, Batch preference)
+// Section 3: Payment Section (1. Full Admission + Online Exams with 10% Instant Discount,
+//            2. Course Fees Only, 3. Online Exam Fees Only)
+// ============================================================
+
+'use client';
+
+import React, { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
+import PublicNavbar from '../../components/layout/PublicNavbar';
+import PublicFooter from '../../components/layout/PublicFooter';
+import Button from '../../components/ui/Button';
+import Input from '../../components/ui/Input';
+import Select from '../../components/ui/Select';
+import Card from '../../components/ui/Card';
+import Badge from '../../components/ui/Badge';
+import PriceDisplay from '../../components/ui/PriceDisplay';
+import { formatPriceOptionText, hasCustomPrice, hasStrikethroughPrice } from '../../lib/pricing';
+import api, { resolveBackendAssetUrl } from '../../lib/api';
+import UpiQrCode from '../../components/ui/UpiQrCode';
+import UpiPayButton from '../../components/ui/UpiPayButton';
+import { compressDocumentFile, formatBytesCompact } from '../../lib/imageCompressor';
+import {
+  CheckCircle,
+  Copy,
+  ArrowRight,
+  ArrowLeft,
+  ShieldCheck,
+  User,
+  BookOpen,
+  Lock,
+  CreditCard,
+  Check,
+  AlertCircle,
+  FileText,
+  QrCode,
+  Upload,
+  Layers,
+  HelpCircle,
+  Building2,
+  Tag,
+  GraduationCap,
+  Percent,
+  Search,
+  Printer,
+} from 'lucide-react';
+
+// ============================================================
+// Comprehensive Admission Confirmation & Details Slip
+// Displays the full details of applicant information, center,
+// course, and payment details (supports print & copy)
+// ============================================================
+function AdmissionDetailsSlip({ data, onReset, isTrackedView = false }) {
+  const [copiedId, setCopiedId] = useState(false);
+  const [copiedSub, setCopiedSub] = useState(false);
+
+  if (!data) return null;
+
+  const copyText = (text, type) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    if (type === 'student') {
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 3000);
+    } else {
+      setCopiedSub(true);
+      setTimeout(() => setCopiedSub(false), 3000);
+    }
+  };
+
+  const printSlip = () => {
+    window.print();
+  };
+
+  const statusLabel =
+    data.approvalStatus === 'ACTIVE' || data.userStatus === 'ACTIVE' || data.status === 'ACTIVE'
+      ? 'Approved & Active'
+      : data.approvalStatus === 'REJECTED'
+      ? 'Admission Rejected'
+      : data.approvalStatus === 'SUSPENDED'
+      ? 'Account Suspended'
+      : 'Pending Administrator Verification';
+
+  const statusVariant =
+    statusLabel === 'Approved & Active'
+      ? 'success'
+      : statusLabel === 'Admission Rejected' || statusLabel === 'Account Suspended'
+      ? 'danger'
+      : 'warning';
+
+  const formattedDob = data.dateOfBirth
+    ? new Date(data.dateOfBirth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+    : '—';
+
+  const formattedRegDate = data.registeredAt
+    ? new Date(data.registeredAt).toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : new Date().toLocaleDateString('en-IN');
+
+  const modeText =
+    data.enrollmentType === 'FULL_ADMISSION_WITH_EXAMS' || data.planName || data.subscriptionPlan?.name
+      ? 'Full Admission + Online Exams (10% Instant Discount Applied)'
+      : data.enrollmentType === 'EXAM_ONLY'
+      ? 'Online Examination Fees Only'
+      : 'Course Curriculum Materials Only';
+
+  return (
+    <Card
+      id="admission-slip-printable"
+      className="border-emerald-300 p-6 sm:p-8 print:p-5 bg-white shadow-card rounded-2xl space-y-6 print:space-y-3 animate-fade-in print:border print:border-emerald-700 print:shadow-none text-left"
+    >
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 print:pb-2.5 border-b border-gray-100 print:border-gray-300">
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xl shadow-xs">
+            <CheckCircle className="w-7 h-7" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">
+                {data.branchName || data.branch?.name || 'Learn Study Center'}
+              </span>
+              <Badge variant={statusVariant} size="sm">
+                {statusLabel}
+              </Badge>
+            </div>
+            <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 tracking-tight">
+              Student Admission Confirmation & Information Slip
+            </h2>
+          </div>
+        </div>
+      </div>
+
+      {/* Primary Identifiers Highlight Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* Official Student ID */}
+        <div className="p-3.5 bg-emerald-50/80 rounded-xl border border-emerald-200">
+          <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">
+            Official Student ID
+          </span>
+          <div className="flex items-center justify-between gap-2 mt-0.5">
+            <span className="text-lg font-mono font-extrabold text-emerald-950">
+              {data.studentId}
+            </span>
+            <button
+              type="button"
+              onClick={() => copyText(data.studentId, 'student')}
+              className="p-1 rounded bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-100 transition print:hidden"
+              title="Copy Student ID"
+            >
+              {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+          <span className="text-[10px] text-emerald-700 block mt-0.5">Use for portal sign in</span>
+        </div>
+
+        {/* Temporary Subscription / Registration ID */}
+        <div className="p-3.5 bg-amber-50/80 rounded-xl border border-amber-200">
+          <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block">
+            Temporary Registration ID
+          </span>
+          <div className="flex items-center justify-between gap-2 mt-0.5">
+            <span className="text-sm sm:text-base font-mono font-extrabold text-amber-950 truncate">
+              {data.tempSubscriptionId || 'N/A (Course Only)'}
+            </span>
+            {data.tempSubscriptionId && (
+              <button
+                type="button"
+                onClick={() => copyText(data.tempSubscriptionId, 'sub')}
+                className="p-1 rounded bg-white border border-amber-200 text-amber-700 hover:bg-amber-100 transition print:hidden"
+                title="Copy Temporary Registration ID"
+              >
+                {copiedSub ? <Check className="w-3.5 h-3.5 text-amber-600" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+            )}
+          </div>
+          <span className="text-[10px] text-amber-800 block mt-0.5">For fee & exam verification</span>
+        </div>
+
+        {/* Registration Date & Ref */}
+        <div className="p-3.5 bg-gray-50 rounded-xl border border-gray-200">
+          <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block">
+            Payment Ref / Registered
+          </span>
+          <div className="font-mono text-xs font-bold text-gray-900 mt-0.5 truncate">
+            {data.paymentReference || data.payment?.paymentReference || 'Direct Center Submission'}
+          </div>
+          <span className="text-[10px] text-gray-500 block mt-0.5">
+            {formattedRegDate}
+          </span>
+        </div>
+      </div>
+
+      {/* SECTION 1: FULL APPLICANT PERSONAL INFORMATION */}
+      <div className="rounded-xl border border-gray-200 overflow-hidden text-left">
+        <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-xs font-bold text-gray-800">
+            <User className="w-4 h-4 text-emerald-700" />
+            <span>Applicant Personal Information</span>
+          </div>
+          <span className="text-[10px] font-semibold text-gray-500">Official Records</span>
+        </div>
+
+        <div className="p-4 print:p-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 print:gap-2.5 text-xs">
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Full Name
+            </span>
+            <span className="font-bold text-gray-900 text-sm block mt-0.5">
+              {data.fullName}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Father's Name
+            </span>
+            <span className="font-semibold text-gray-800 block mt-0.5">
+              {data.fatherName || '—'}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Mother's Name
+            </span>
+            <span className="font-semibold text-gray-800 block mt-0.5">
+              {data.motherName || '—'}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Date of Birth
+            </span>
+            <span className="font-semibold text-gray-800 block mt-0.5">
+              {formattedDob}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Gender
+            </span>
+            <span className="font-semibold text-gray-800 block mt-0.5">
+              {data.gender || '—'}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Mobile Number (10 Digits)
+            </span>
+            <span className="font-mono font-bold text-gray-900 block mt-0.5">
+              +91 {data.mobile}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Aadhaar Card No (12 Digits)
+            </span>
+            <span className="font-mono font-bold text-emerald-900 block mt-0.5">
+              {data.aadhaarNo ? `${data.aadhaarNo.slice(0, 4)} ${data.aadhaarNo.slice(4, 8)} ${data.aadhaarNo.slice(8, 12)}` : '—'}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Email Address
+            </span>
+            <span className="font-semibold text-gray-800 block mt-0.5 break-all">
+              {data.email}
+            </span>
+          </div>
+
+          <div className="sm:col-span-2 md:col-span-1">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Residential Address
+            </span>
+            <span className="font-medium text-gray-700 block mt-0.5">
+              {data.address || '—'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* SECTION 2: ACADEMIC PROGRAM & CENTER ALLOCATION */}
+      <div className="rounded-xl border border-gray-200 overflow-hidden text-left">
+        <div className="bg-gray-50 px-4 py-2 print:py-1.5 border-b border-gray-200 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-xs font-bold text-gray-800">
+            <BookOpen className="w-4 h-4 text-emerald-700" />
+            <span>Academic Program & Center Allocation</span>
+          </div>
+          <span className="text-[10px] font-semibold text-gray-500">Center Enrolled</span>
+        </div>
+
+        <div className="p-4 print:p-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 print:gap-2.5 text-xs">
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Center Branch
+            </span>
+            <span className="font-bold text-gray-900 block mt-0.5">
+              {data.branchName || data.branch?.name || 'Selected Branch'}
+            </span>
+            {(data.branchCode || data.branch?.branchCode) && (
+              <span className="text-[10px] text-gray-500">
+                Code: {data.branchCode || data.branch?.branchCode}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Enrolled Class / Grade
+            </span>
+            <span className="font-bold text-emerald-800 block mt-0.5">
+              {data.classLevel || 'Class 10'}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Enrolled Course / Program
+            </span>
+            <span className="font-bold text-gray-900 block mt-0.5">
+              {data.courseName || data.course?.name || 'Comprehensive Course'}
+            </span>
+            {(data.courseCode || data.course?.code) && (
+              <span className="text-[10px] text-gray-500">
+                Code: {data.courseCode || data.course?.code}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Batch Preference
+            </span>
+            <span className="font-semibold text-gray-800 block mt-0.5">
+              {data.batchName || data.batch?.name || 'Regular Batch'}
+            </span>
+            {(data.batchSchedule || data.batch?.schedule) && (
+              <span className="text-[10px] text-gray-500 block truncate">
+                {data.batchSchedule || data.batch?.schedule}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* SECTION 3: FEE PAYMENT & ADMISSION MODE SUMMARY */}
+      <div className="rounded-xl border border-gray-200 overflow-hidden text-left">
+        <div className="bg-gray-50 px-4 py-2 print:py-1.5 border-b border-gray-200 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-xs font-bold text-gray-800">
+            <CreditCard className="w-4 h-4 text-emerald-700" />
+            <span>Admission Mode & Fee Payment Summary</span>
+          </div>
+          <span className="text-[10px] font-semibold text-gray-500">Payment Record</span>
+        </div>
+
+        <div className="p-4 print:p-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 print:gap-2.5 text-xs">
+          <div className="sm:col-span-2">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Selected Admission Mode
+            </span>
+            <span className="font-bold text-gray-900 block mt-0.5">
+              {modeText}
+            </span>
+            {(data.planName || data.subscriptionPlan?.name) && (
+              <span className="text-[10px] text-emerald-700 font-semibold block mt-0.5">
+                Examination Plan: {data.planName || data.subscriptionPlan?.name}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Total Amount Paid / Due
+            </span>
+            <span className="text-base font-extrabold text-emerald-800 block mt-0.5">
+              ₹{data.amount || data.payment?.amount || '0'}
+            </span>
+            <span className="text-[10px] text-gray-500">Method: {data.paymentMethod || data.payment?.paymentMethod || 'UPI'}</span>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+              Transaction ID / UTR
+            </span>
+            <span className="font-mono font-bold text-gray-900 block mt-0.5 truncate">
+              {data.transactionId || data.payment?.transactionId || 'Verification Pending'}
+            </span>
+            <span className="text-[10px] text-amber-700 font-medium">Status: {data.payment?.status || 'PENDING'}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Acknowledgment & Tracking Note */}
+      <div className="p-4 print:p-2.5 bg-emerald-50/50 rounded-xl text-left text-xs text-gray-700 space-y-1.5 border border-emerald-100">
+        <p className="font-bold text-emerald-950 flex items-center gap-1.5">
+          <ShieldCheck className="w-4 h-4 text-emerald-700" />
+          <span>Admission Acknowledgment & Tracking Information:</span>
+        </p>
+        <p className="text-[11px] text-gray-600">
+          Your admission details have been saved under Official Student ID <strong>{data.studentId}</strong> and Temporary Registration ID <strong>{data.tempSubscriptionId || 'N/A'}</strong>. You can track your admission status at any time by entering either your 12-digit Aadhaar Card Number or Temporary Registration ID.
+        </p>
+      </div>
+
+      {/* Print-Only Official Signature Bar */}
+      <div className="hidden print:flex items-end justify-between pt-8 px-2 text-[10px] text-gray-700">
+        <div className="text-center">
+          <div className="w-44 border-t border-gray-400 pt-1 font-semibold">Applicant / Guardian Signature</div>
+        </div>
+        <div className="text-center">
+          <div className="w-48 border-t border-gray-400 pt-1 font-semibold">Authorized Center Signatory & Stamp</div>
+        </div>
+      </div>
+
+      {/* Action Footer */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-gray-100 print:hidden">
+        {onReset ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            onClick={onReset}
+            className="w-full sm:w-auto"
+          >
+            {isTrackedView ? 'Track Another Record' : 'Register Another Student'}
+          </Button>
+        ) : (
+          <div />
+        )}
+
+        <Button
+          type="button"
+          variant="primary"
+          size="md"
+          onClick={printSlip}
+          className="w-full sm:w-auto sm:ml-auto"
+        >
+          <Printer className="w-4 h-4 mr-1.5" />
+          Print Slip
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+export default function RegisterPage() {
+  const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [copiedStudentId, setCopiedStudentId] = useState(false);
+  const [copiedTempSubId, setCopiedTempSubId] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [registeredStudent, setRegisteredStudent] = useState(null);
+
+  // Tracking state
+  const [activeTab, setActiveTab] = useState('register'); // 'register' | 'track'
+  const [trackIdentifier, setTrackIdentifier] = useState('');
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackError, setTrackError] = useState('');
+  const [trackedRecord, setTrackedRecord] = useState(null);
+
+  // Dynamic datasets from API (strictly real backend records — no fabricated fallback data)
+  const [branches, setBranches] = useState([]);
+  const [allCourses, setAllCourses] = useState([]);
+  const [academicClasses, setAcademicClasses] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const [proofFile, setProofFile] = useState(null);
+  const [proofMeta, setProofMeta] = useState(null);
+  const [documentFile, setDocumentFile] = useState(null);
+  const [documentMeta, setDocumentMeta] = useState(null);
+  const [profileImageFile, setProfileImageFile] = useState(null);
+  const [profileImageMeta, setProfileImageMeta] = useState(null);
+  const [compressingDoc, setCompressingDoc] = useState(false);
+  const [showBankDetails, setShowBankDetails] = useState(false);
+  const [formResetKey, setFormResetKey] = useState(0);
+
+  // Payment institute accounts populated from live API settings
+  const [paymentSettings, setPaymentSettings] = useState({
+    payment_upi_id: '',
+    payment_account_name: '',
+    payment_bank_name: '',
+    payment_branch: '',
+    payment_account_number: '',
+    payment_ifsc_code: '',
+    payment_qr_code_url: '',
+    payment_qr_code_enabled: 'true',
+    payment_dynamic_qr_enabled: 'true',
+  });
+
+  const [formData, setFormData] = useState({
+    // Section 1: Personal Details
+    fullName: '',
+    fatherName: '',
+    motherName: '',
+    dateOfBirth: '',
+    gender: 'Male',
+    address: '',
+    email: '',
+    mobile: '',
+    aadhaarNo: '',
+    password: '',
+    confirmPassword: '',
+    securityQuestion: 'What was the name of your first school?',
+    securityAnswer: '',
+
+    // Section 2: Course Selection
+    branchId: '',
+    classLevel: 'Class 10',
+    courseId: '',
+    batchId: '',
+
+    // Section 3: Payment Options
+    // 'FULL_ADMISSION_WITH_EXAMS' | 'COURSE_ONLY' | 'EXAM_ONLY'
+    enrollmentType: 'FULL_ADMISSION_WITH_EXAMS',
+    planId: '',
+    amount: '0',
+    paymentMethod: 'UPI',
+    transactionId: '',
+    agreedToTerms: true,
+  });
+
+  const securityQuestions = [
+    { value: 'What was the name of your first school?', label: 'What was the name of your first school?' },
+    { value: 'What is your favorite subject?', label: 'What is your favorite subject?' },
+    { value: 'What is your birth city?', label: 'What is your birth city?' },
+    { value: 'What was your childhood nickname?', label: 'What was your childhood nickname?' },
+  ];
+
+  // Default fallback classes
+  const defaultClasses = [
+    'Class 5',
+    'Class 6',
+    'Class 7',
+    'Class 8',
+    'Class 9',
+    'Class 10',
+    'Class 11 Arts',
+    'Class 11 Science',
+    'Class 12',
+    'Undergraduate',
+    'Competitive Exam Prep',
+  ];
+
+  // 1. Initial Data Fetching
+  useEffect(() => {
+    async function loadInitialData() {
+      try {
+        const [coursesRes, plansRes, settingsRes, branchesRes, classesRes] = await Promise.all([
+          api.get('/courses').catch(() => ({ data: [] })),
+          api.get('/subscriptions/plans').catch(() => ({ data: [] })),
+          api.get('/settings').catch(() => ({ data: {} })),
+          api.get('/branches/public').catch(() => ({ data: [] })),
+          api.get('/curriculum/classes').catch(() => ({ data: [] })),
+        ]);
+
+        // Branches
+        const branchList =
+          branchesRes?.data && Array.isArray(branchesRes.data) && branchesRes.data.length > 0
+            ? branchesRes.data
+            : Array.isArray(branchesRes) && branchesRes.length > 0
+            ? branchesRes
+            : null;
+
+        if (branchList && branchList.length > 0) {
+          setBranches(branchList);
+          setFormData((prev) => ({
+            ...prev,
+            branchId: prev.branchId || String(branchList[0].id),
+          }));
+        } else {
+          setBranches([]);
+          setFormData((prev) => ({
+            ...prev,
+            branchId: '',
+          }));
+        }
+
+        // Academic Classes
+        if (classesRes?.data && Array.isArray(classesRes.data) && classesRes.data.length > 0) {
+          const classNames = classesRes.data.map((c) => c.name);
+          setAcademicClasses(classNames);
+          setFormData((prev) => ({
+            ...prev,
+            classLevel: prev.classLevel || classNames[0] || '',
+          }));
+        } else {
+          setAcademicClasses(defaultClasses);
+        }
+
+        // Courses (real database courses only)
+        if (coursesRes?.data && Array.isArray(coursesRes.data) && coursesRes.data.length > 0) {
+          setAllCourses(coursesRes.data);
+        } else {
+          setAllCourses([]);
+        }
+
+        // Subscription Plans (honors optional ?planId= query parameter from /pricing)
+        if (plansRes?.data && Array.isArray(plansRes.data) && plansRes.data.length > 0) {
+          setPlans(plansRes.data);
+          const urlPlanId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('planId') : null;
+          const requestedPlan = urlPlanId ? plansRes.data.find((p) => String(p.id) === String(urlPlanId)) : null;
+          const defaultPlan = requestedPlan || plansRes.data.find((p) => p.code === 'PLAN-STANDARD') || plansRes.data[0];
+          if (defaultPlan) {
+            setFormData((prev) => ({
+              ...prev,
+              planId: requestedPlan ? String(requestedPlan.id) : (prev.planId || String(defaultPlan.id)),
+            }));
+          }
+        } else {
+          setPlans([]);
+          setFormData((prev) => ({
+            ...prev,
+            enrollmentType: 'COURSE_ONLY',
+            planId: '',
+          }));
+        }
+
+        // Payment Settings
+        if (settingsRes?.data) {
+          const s = settingsRes.data;
+          setPaymentSettings((prev) => ({
+            ...prev,
+            payment_upi_id: s.payment_upi_id || s.upi_id || prev.payment_upi_id,
+            payment_account_name: s.payment_account_name || s.upi_account_name || prev.payment_account_name,
+            payment_bank_name: s.payment_bank_name || prev.payment_bank_name,
+            payment_branch: s.payment_branch || prev.payment_branch,
+            payment_account_number: s.payment_account_number || prev.payment_account_number,
+            payment_ifsc_code: s.payment_ifsc_code || prev.payment_ifsc_code,
+            payment_qr_code_url: s.payment_qr_code_url || prev.payment_qr_code_url,
+            payment_qr_code_enabled:
+              s.payment_qr_code_enabled !== undefined ? String(s.payment_qr_code_enabled) : 'true',
+            payment_dynamic_qr_enabled:
+              s.payment_dynamic_qr_enabled !== undefined ? String(s.payment_dynamic_qr_enabled) : 'true',
+          }));
+        }
+      } catch (err) {
+        console.error('Failed to load admission parameters:', err);
+      }
+    }
+
+    loadInitialData();
+  }, []);
+
+  // 2. Filter courses available strictly at the selected branch level (no other branch courses shown)
+  const branchLevelCourses = useMemo(() => {
+    if (!allCourses || allCourses.length === 0) return [];
+    if (!formData.branchId) return allCourses;
+
+    return allCourses.filter((course) => {
+      // Exclude courses explicitly assigned to any other branch
+      if (course.branchId && String(course.branchId) !== String(formData.branchId)) {
+        return false;
+      }
+      // Include courses belonging to this branch or global courses
+      return true;
+    });
+  }, [allCourses, formData.branchId]);
+
+  // 3. Extract only those classes that are offered at this branch level
+  const branchClasses = useMemo(() => {
+    if (!branchLevelCourses || branchLevelCourses.length === 0) return [];
+
+    const classSet = new Set();
+    branchLevelCourses.forEach((c) => {
+      if (c.classLevel && c.classLevel.trim() && c.classLevel.toUpperCase() !== 'ALL') {
+        classSet.add(c.classLevel.trim());
+      }
+      if (c.subjects && Array.isArray(c.subjects)) {
+        c.subjects.forEach((s) => {
+          if (s.classLevel && s.classLevel.trim() && s.classLevel.toUpperCase() !== 'ALL') {
+            classSet.add(s.classLevel.trim());
+          }
+        });
+      }
+    });
+
+    const extracted = Array.from(classSet);
+
+    if (extracted.length > 0) {
+      // Sort in standard natural academic order
+      return extracted.sort((a, b) => {
+        const numA = parseInt(a.replace(/\D/g, ''), 10) || 999;
+        const numB = parseInt(b.replace(/\D/g, ''), 10) || 999;
+        if (numA !== numB) return numA - numB;
+        return a.localeCompare(b);
+      });
+    }
+
+    return academicClasses.length > 0 ? academicClasses : defaultClasses;
+  }, [branchLevelCourses, academicClasses]);
+
+  // 4. Synchronize selected class with available branch classes
+  useEffect(() => {
+    if (branchClasses.length > 0) {
+      const isCurrentClassValid = branchClasses.includes(formData.classLevel);
+      if (!isCurrentClassValid) {
+        setFormData((prev) => ({
+          ...prev,
+          classLevel: branchClasses[0],
+        }));
+      }
+    }
+  }, [branchClasses, formData.classLevel]);
+
+  // 5. Filter Programs / Courses Applicable for Selected Branch and Enrolled Class Level
+  const applicableCourses = useMemo(() => {
+    if (!branchLevelCourses || branchLevelCourses.length === 0) return [];
+    if (!formData.classLevel) return branchLevelCourses;
+
+    const targetClass = formData.classLevel.toLowerCase().trim();
+
+    return branchLevelCourses.filter((course) => {
+      // 1. Direct match on course.classLevel
+      if (course.classLevel) {
+        const cLevel = course.classLevel.toLowerCase().trim();
+        if (cLevel === targetClass || cLevel === 'all' || cLevel === 'all classes') return true;
+        if (cLevel.includes(targetClass) || targetClass.includes(cLevel)) return true;
+      }
+
+      // 2. Match on subjects linked to course
+      if (course.subjects && Array.isArray(course.subjects)) {
+        const hasMatchingSubject = course.subjects.some((s) => {
+          if (!s.classLevel) return false;
+          const sLevel = s.classLevel.toLowerCase().trim();
+          return sLevel === targetClass || sLevel.includes(targetClass) || targetClass.includes(sLevel);
+        });
+        if (hasMatchingSubject) return true;
+      }
+
+      // 3. Fallback: if course has no class restriction or name includes class
+      if (!course.classLevel && (!course.subjects || course.subjects.every((s) => !s.classLevel))) {
+        if (course.name && course.name.toLowerCase().includes(targetClass)) return true;
+        return true;
+      }
+
+      return false;
+    });
+  }, [branchLevelCourses, formData.classLevel]);
+
+  // Keep selected course and batch in sync when applicable courses change
+  useEffect(() => {
+    if (applicableCourses && applicableCourses.length > 0) {
+      const isCurrentValid = applicableCourses.some((c) => String(c.id) === String(formData.courseId));
+      if (!isCurrentValid) {
+        const first = applicableCourses[0];
+        const firstBatchId = first.batches?.[0]?.id ? String(first.batches[0].id) : '';
+        setFormData((prev) => ({
+          ...prev,
+          courseId: String(first.id),
+          batchId: firstBatchId,
+        }));
+      }
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        courseId: '',
+        batchId: '',
+      }));
+    }
+  }, [applicableCourses, formData.courseId]);
+
+  // Handle course dropdown change
+  const handleCourseChange = (selectedCourseId) => {
+    const selected = applicableCourses.find((c) => String(c.id) === String(selectedCourseId));
+    const firstBatchId = selected?.batches?.[0]?.id ? String(selected.batches[0].id) : '';
+    setFormData((prev) => ({
+      ...prev,
+      courseId: selectedCourseId,
+      batchId: firstBatchId,
+    }));
+  };
+
+  // Selected entities
+  const selectedCourseObj = useMemo(() => {
+    return (
+      applicableCourses.find((c) => String(c.id) === String(formData.courseId)) ||
+      branchLevelCourses.find((c) => String(c.id) === String(formData.courseId)) ||
+      applicableCourses[0] ||
+      null
+    );
+  }, [applicableCourses, branchLevelCourses, formData.courseId]);
+
+  const selectedPlanObj = useMemo(() => {
+    return plans.find((p) => String(p.id) === String(formData.planId)) || plans[0] || null;
+  }, [plans, formData.planId]);
+
+  const selectedBranchObj = useMemo(() => {
+    return branches.find((b) => String(b.id) === String(formData.branchId)) || branches[0] || null;
+  }, [branches, formData.branchId]);
+
+  const selectedBatchObj = useMemo(() => {
+    return selectedCourseObj?.batches?.find((b) => String(b.id) === String(formData.batchId)) || null;
+  }, [selectedCourseObj, formData.batchId]);
+
+  const hasSubscriptionPlans = plans.length > 0;
+  const effectiveEnrollmentType = hasSubscriptionPlans ? formData.enrollmentType : 'COURSE_ONLY';
+
+  useEffect(() => {
+    if (!hasSubscriptionPlans && formData.enrollmentType !== 'COURSE_ONLY') {
+      setFormData((prev) => ({ ...prev, enrollmentType: 'COURSE_ONLY', planId: '' }));
+    }
+  }, [hasSubscriptionPlans, formData.enrollmentType]);
+
+  // 3. Calculation of Fees with 10% Instant Discount for Full Admission
+  const feeCalculation = useMemo(() => {
+    const coursePrice = selectedCourseObj ? parseFloat(selectedCourseObj.price) || 0 : 0;
+    const examPlanPrice = hasSubscriptionPlans && selectedPlanObj ? parseFloat(selectedPlanObj.price) || 0 : 0;
+
+    let subtotal = 0;
+    let discountAmount = 0;
+    let finalPayable = 0;
+
+    if (effectiveEnrollmentType === 'FULL_ADMISSION_WITH_EXAMS') {
+      // Full course access + Online exam access based on plan + 10% instant discount
+      subtotal = coursePrice + examPlanPrice;
+      discountAmount = Math.round(subtotal * 0.1); // 10% instant discount
+      finalPayable = subtotal - discountAmount;
+    } else if (effectiveEnrollmentType === 'COURSE_ONLY') {
+      // Course fees only
+      subtotal = coursePrice;
+      discountAmount = 0;
+      finalPayable = coursePrice;
+    } else if (effectiveEnrollmentType === 'EXAM_ONLY') {
+      // Online exam fees only
+      subtotal = examPlanPrice;
+      discountAmount = 0;
+      finalPayable = examPlanPrice;
+    }
+
+    return {
+      coursePrice,
+      examPlanPrice,
+      subtotal,
+      discountAmount,
+      finalPayable,
+    };
+  }, [selectedCourseObj, selectedPlanObj, hasSubscriptionPlans, effectiveEnrollmentType]);
+
+  // Synchronize amount field
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      amount: String(feeCalculation.finalPayable),
+    }));
+  }, [feeCalculation.finalPayable]);
+
+  // Input Formatting Helpers
+  const handleMobileChange = (e) => {
+    const val = e.target.value.replace(/\D/g, '').slice(0, 10);
+    setFormData((prev) => ({ ...prev, mobile: val }));
+  };
+
+  const handleAadhaarChange = (e) => {
+    const val = e.target.value.replace(/\D/g, '').slice(0, 12);
+    setFormData((prev) => ({ ...prev, aadhaarNo: val }));
+  };
+
+  // Section Validation & Step Navigation
+  const handleNext = () => {
+    setErrorMsg('');
+
+    // Section 1 Validation: Personal Details
+    if (step === 1) {
+      if (!formData.fullName.trim()) {
+        setErrorMsg('Please enter your Full Name.');
+        return;
+      }
+      if (!formData.fatherName.trim()) {
+        setErrorMsg("Please enter your Father's Name.");
+        return;
+      }
+      if (!formData.motherName.trim()) {
+        setErrorMsg("Please enter your Mother's Name.");
+        return;
+      }
+      if (!formData.address.trim()) {
+        setErrorMsg('Please enter your Residential Address.');
+        return;
+      }
+      if (!formData.email.trim() || !formData.email.includes('@')) {
+        setErrorMsg('Please enter a valid Email Address.');
+        return;
+      }
+      const cleanMobile = formData.mobile.replace(/\D/g, '');
+      if (cleanMobile.length !== 10) {
+        setErrorMsg('Mobile number must be exactly 10 digits.');
+        return;
+      }
+      const cleanAadhaar = formData.aadhaarNo.replace(/\D/g, '');
+      if (cleanAadhaar.length !== 12) {
+        setErrorMsg('Aadhaar number must be exactly 12 digits.');
+        return;
+      }
+      if (!formData.password || formData.password.length < 6) {
+        setErrorMsg('Account Password must be at least 6 characters long.');
+        return;
+      }
+      if (formData.password !== formData.confirmPassword) {
+        setErrorMsg('Passwords do not match. Please verify your password confirmation.');
+        return;
+      }
+      if (!formData.securityAnswer.trim()) {
+        setErrorMsg('Please provide an answer to the account recovery security question.');
+        return;
+      }
+      if (!documentFile) {
+        setErrorMsg('Please upload your Aadhaar Card document.');
+        return;
+      }
+    }
+
+    // Section 2 Validation: Course Selection
+    if (step === 2) {
+      if (!formData.branchId) {
+        setErrorMsg('Please select your preferred Center / Branch.');
+        return;
+      }
+      if (!formData.classLevel) {
+        setErrorMsg('Please select your Enrolled Class / Grade Level.');
+        return;
+      }
+      if (!formData.courseId) {
+        setErrorMsg('Please select a Program / Course.');
+        return;
+      }
+    }
+
+    setStep((prev) => prev + 1);
+  };
+
+  const handleBack = () => {
+    setErrorMsg('');
+    setStep((prev) => prev - 1);
+  };
+
+  const handleSelectCompressedFile = async (e, kind) => {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    setErrorMsg('');
+
+    if (kind === 'paymentProof' && !picked.type.startsWith('image/')) {
+      setErrorMsg('Please upload a payment receipt / screenshot image file (JPG, PNG, or WebP). It will be auto-compressed.');
+      e.target.value = '';
+      return;
+    }
+
+    setCompressingDoc(true);
+    try {
+      const result = await compressDocumentFile(picked);
+      if (kind === 'documentFile') {
+        setDocumentFile(result.file);
+        setDocumentMeta(result);
+      } else if (kind === 'profileImage') {
+        setProfileImageFile(result.file);
+        setProfileImageMeta(result);
+      } else if (kind === 'paymentProof') {
+        setProofFile(result.file);
+        setProofMeta(result);
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Unable to process selected file within 200 KB.');
+      e.target.value = '';
+    } finally {
+      setCompressingDoc(false);
+    }
+  };
+
+  // Form Submission
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (!formData.address || !formData.address.trim()) {
+      setErrorMsg('Please enter your Residential Address.');
+      setStep(1);
+      return;
+    }
+    if (!documentFile) {
+      setErrorMsg('Please upload your Aadhaar Card document.');
+      setStep(1);
+      return;
+    }
+
+    // Section 3 Validation: Payment Details
+    if (feeCalculation.finalPayable > 0) {
+      if (!formData.transactionId || !formData.transactionId.trim()) {
+        setErrorMsg('Please enter your Bank / UPI Transaction ID or UTR Reference Number.');
+        return;
+      }
+      if (!proofFile) {
+        setErrorMsg('Please upload your payment receipt / screenshot image (auto-compressed ≤ 200 KB).');
+        return;
+      }
+    }
+
+    if (!formData.agreedToTerms) {
+      setErrorMsg('Please accept the admission confirmation statement to proceed.');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const dataPayload = new FormData();
+      Object.keys(formData).forEach((key) => {
+        dataPayload.append(key, formData[key]);
+      });
+
+      if (proofFile) {
+        dataPayload.append('paymentProof', proofFile);
+      }
+      if (documentFile) {
+        dataPayload.append('documentFile', documentFile);
+      }
+      if (profileImageFile) {
+        dataPayload.append('profileImage', profileImageFile);
+      }
+
+      const res = await api.post('/auth/register', dataPayload);
+      if (res.success && res.data) {
+        setRegisteredStudent({
+          ...formData,
+          ...res.data,
+          branchName: res.data.branchName || selectedBranchObj?.name || '—',
+          branchCode: res.data.branchCode || selectedBranchObj?.branchCode || null,
+          courseName: res.data.courseName || selectedCourseObj?.name || null,
+          courseCode: res.data.courseCode || selectedCourseObj?.code || null,
+          batchName: res.data.batchName || selectedBatchObj?.name || '—',
+          batchSchedule: res.data.batchSchedule || selectedBatchObj?.schedule || null,
+        });
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Registration failed. Please review your information and try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Admission Tracking Handler
+  const handleTrackAdmission = async (e) => {
+    if (e) e.preventDefault();
+    const cleanId = trackIdentifier.trim();
+    if (!cleanId) {
+      setTrackError('Please enter your 12-digit Aadhaar Card Number or Temporary Registration ID.');
+      return;
+    }
+    setTrackLoading(true);
+    setTrackError('');
+    setTrackedRecord(null);
+    try {
+      const res = await api.get(`/auth/track?identifier=${encodeURIComponent(cleanId)}`);
+      if (res?.success && res?.data) {
+        setTrackedRecord(res.data);
+      } else {
+        setTrackError(res?.message || 'No admission record found for this identifier.');
+      }
+    } catch (err) {
+      setTrackError(
+        err.response?.data?.message || err.message || 'No admission record found. Please verify your details.'
+      );
+    } finally {
+      setTrackLoading(false);
+    }
+  };
+
+  // Clipboard Utilities
+  const copyStudentId = () => {
+    if (registeredStudent?.studentId) {
+      navigator.clipboard.writeText(registeredStudent.studentId);
+      setCopiedStudentId(true);
+      setTimeout(() => setCopiedStudentId(false), 3000);
+    }
+  };
+
+  const copyTempSubId = () => {
+    if (registeredStudent?.tempSubscriptionId) {
+      navigator.clipboard.writeText(registeredStudent.tempSubscriptionId);
+      setCopiedTempSubId(true);
+      setTimeout(() => setCopiedTempSubId(false), 3000);
+    }
+  };
+
+  const copyUpiId = () => {
+    navigator.clipboard.writeText(paymentSettings.payment_upi_id);
+    setCopiedUpi(true);
+    setTimeout(() => setCopiedUpi(false), 3000);
+  };
+
+  const resetRegistrationForm = () => {
+    const defaultBranch = branches[0]?.id ? String(branches[0].id) : '';
+    const defaultClass = academicClasses[0] || 'Class 10';
+    const defaultPlanObj =
+      plans.find((p) => p.code === 'PLAN-STANDARD') || plans[0] || null;
+    const defaultBranchCourses = defaultBranch
+      ? allCourses.filter((c) => !c.branchId || String(c.branchId) === defaultBranch)
+      : allCourses;
+    const matchingCourse =
+      defaultBranchCourses.find(
+        (c) => !c.classLevel || c.classLevel.toUpperCase() === 'ALL' || c.classLevel === defaultClass
+      ) ||
+      defaultBranchCourses[0] ||
+      null;
+    const defaultBatchId = matchingCourse?.batches?.[0]?.id
+      ? String(matchingCourse.batches[0].id)
+      : '';
+
+    setFormData({
+      fullName: '',
+      fatherName: '',
+      motherName: '',
+      dateOfBirth: '',
+      gender: 'Male',
+      address: '',
+      email: '',
+      mobile: '',
+      aadhaarNo: '',
+      password: '',
+      confirmPassword: '',
+      securityQuestion: 'What was the name of your first school?',
+      securityAnswer: '',
+      branchId: defaultBranch,
+      classLevel: defaultClass,
+      courseId: matchingCourse ? String(matchingCourse.id) : '',
+      batchId: defaultBatchId,
+      enrollmentType: plans.length > 0 ? 'FULL_ADMISSION_WITH_EXAMS' : 'COURSE_ONLY',
+      planId: defaultPlanObj ? String(defaultPlanObj.id) : '',
+      amount: '0',
+      paymentMethod: 'UPI',
+      transactionId: '',
+      agreedToTerms: true,
+    });
+    setProofFile(null);
+    setProofMeta(null);
+    setDocumentFile(null);
+    setDocumentMeta(null);
+    setProfileImageFile(null);
+    setProfileImageMeta(null);
+    setErrorMsg('');
+    setShowBankDetails(false);
+    setRegisteredStudent(null);
+    setStep(1);
+    setActiveTab('register');
+    setFormResetKey((k) => k + 1);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-canvas text-gray-900">
+      <PublicNavbar />
+
+      <main className="flex-1 py-8 sm:py-12 print:py-0">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6">
+          {/* Page Title & Subtitle */}
+          <div className="text-center mb-8 print:hidden">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-semibold mb-2 border border-emerald-200 shadow-xs">
+              <span>Official Student Portal Registration</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+              Student Admission Registration
+            </h1>
+            <p className="text-xs sm:text-sm text-gray-600 mt-1 max-w-xl mx-auto">
+              Join Learn Study Center. Complete your personal details, select your academic program, and choose your preferred fee payment option.
+            </p>
+          </div>
+
+          {/* Tabs: New Registration vs Track Status */}
+          {!registeredStudent && (
+            <div className="flex justify-center mb-6 print:hidden">
+              <div className="inline-flex p-1 bg-gray-100/90 rounded-xl border border-gray-200 shadow-2xs">
+                <button
+                  type="button"
+                  id="tab-new-registration"
+                  onClick={() => {
+                    setActiveTab('register');
+                    setTrackError('');
+                  }}
+                  className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${
+                    activeTab === 'register'
+                      ? 'bg-white text-emerald-800 shadow-xs'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  New Student Admission
+                </button>
+                <button
+                  type="button"
+                  id="tab-track-status"
+                  onClick={() => {
+                    setActiveTab('track');
+                    setTrackError('');
+                  }}
+                  className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                    activeTab === 'track'
+                      ? 'bg-white text-emerald-800 shadow-xs'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  Track Admission Status
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* 1. Track Status Mode */}
+          {activeTab === 'track' && !registeredStudent && (
+            <div className="space-y-6">
+              {!trackedRecord ? (
+                <Card className="border-emerald-200 p-6 sm:p-8 bg-white shadow-subtle rounded-2xl space-y-5 animate-fade-in text-left">
+                  <div className="flex items-center gap-3 border-b border-gray-100 pb-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                      <Search className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-gray-900">
+                        Track Admission Application Status
+                      </h3>
+                      <p className="text-xs text-gray-500">
+                        Check your admission and fee verification status using your 12-digit Aadhaar Card Number OR Temporary Registration ID.
+                      </p>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleTrackAdmission} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                        <span>Temporary Registration ID or 12-Digit Aadhaar Card Number</span>
+                        <span className="text-red-500">*</span>
+                      </label>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <div className="relative flex-1">
+                          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+                          <input
+                            id="track-identifier-input"
+                            type="text"
+                            required
+                            value={trackIdentifier}
+                            onChange={(e) => setTrackIdentifier(e.target.value)}
+                            placeholder="e.g. 123456789012 or SUB-TEMP-2026-000001"
+                            className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent font-medium"
+                          />
+                        </div>
+                        <Button
+                          id="btn-track-submit"
+                          type="submit"
+                          disabled={trackLoading}
+                          className="sm:w-auto"
+                        >
+                          {trackLoading ? 'Searching...' : 'Track Admission'}
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-gray-500">
+                        Enter your 12-digit Aadhaar card number or your temporary registration ID (e.g. SUB-TEMP-2026-000001) to look up your details.
+                      </p>
+                    </div>
+
+                    {trackError && (
+                      <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-center gap-2 animate-fade-in">
+                        <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                        <span>{trackError}</span>
+                      </div>
+                    )}
+                  </form>
+                </Card>
+              ) : (
+                <AdmissionDetailsSlip
+                  data={trackedRecord}
+                  onReset={() => {
+                    setTrackedRecord(null);
+                    setTrackIdentifier('');
+                    setTrackError('');
+                  }}
+                  isTrackedView={true}
+                />
+              )}
+            </div>
+          )}
+
+          {/* 2. Registered Student Post-Payment Full Details Screen */}
+          {registeredStudent ? (
+            <AdmissionDetailsSlip
+              data={registeredStudent}
+              onReset={resetRegistrationForm}
+              isTrackedView={false}
+            />
+          ) : activeTab === 'register' ? (
+            /* Multi-Step 3-Section Stepper Wizard */
+            <Card key={formResetKey} className="border-gray-200 p-6 sm:p-8 bg-white shadow-subtle rounded-2xl">
+              {/* Stepper Navigation */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 mb-8 pb-5 border-b border-gray-100">
+                {[
+                  { num: 1, label: 'Section 1', title: 'Personal Details' },
+                  { num: 2, label: 'Section 2', title: 'Course Selection' },
+                  { num: 3, label: 'Section 3', title: 'Payment Options' },
+                ].map((s) => (
+                  <div
+                    key={s.num}
+                    onClick={() => {
+                      if (s.num < step) setStep(s.num);
+                    }}
+                    className={`flex items-center gap-2.5 p-2 rounded-xl transition-all ${
+                      s.num < step ? 'cursor-pointer hover:bg-gray-50' : ''
+                    }`}
+                  >
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all shadow-xs ${
+                        step === s.num
+                          ? 'bg-emerald-700 text-white ring-4 ring-emerald-100'
+                          : step > s.num
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-gray-100 text-gray-400'
+                      }`}
+                    >
+                      {step > s.num ? '✓' : s.num}
+                    </div>
+                    <div className="text-left hidden sm:block">
+                      <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+                        {s.label}
+                      </span>
+                      <span
+                        className={`text-xs font-bold block ${
+                          step === s.num ? 'text-gray-900 font-extrabold' : 'text-gray-500'
+                        }`}
+                      >
+                        {s.title}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {errorMsg && (
+                <div className="mb-6 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-center gap-2 animate-fade-in">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {/* ======================================================== */}
+                {/* SECTION 1: PERSONAL DETAILS */}
+                {/* ======================================================== */}
+                {step === 1 && (
+                  <div className="space-y-5 animate-fade-in">
+                    <div className="flex items-center gap-2 border-b border-gray-100 pb-2.5">
+                      <User className="w-5 h-5 text-emerald-700" />
+                      <div>
+                        <h3 className="text-base font-bold text-gray-900">Personal Details</h3>
+                      </div>
+                    </div>
+
+                    {/* Full Name */}
+                    <Input
+                      id="reg-full-name"
+                      label="Full Name"
+                      required
+                      placeholder="e.g. Rahul Das"
+                      value={formData.fullName}
+                      onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                    />
+
+                    {/* Father's Name & Mother's Name */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        id="reg-father-name"
+                        label="Father's Name"
+                        required
+                        placeholder="e.g. Subhash Das"
+                        value={formData.fatherName}
+                        onChange={(e) => setFormData({ ...formData, fatherName: e.target.value })}
+                      />
+                      <Input
+                        id="reg-mother-name"
+                        label="Mother's Name"
+                        required
+                        placeholder="e.g. Anjali Das"
+                        value={formData.motherName}
+                        onChange={(e) => setFormData({ ...formData, motherName: e.target.value })}
+                      />
+                    </div>
+
+                    {/* Date of Birth & Gender */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        id="reg-dob"
+                        label="Date of Birth"
+                        type="date"
+                        value={formData.dateOfBirth}
+                        onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
+                      />
+                      <Select
+                        id="reg-gender"
+                        label="Gender"
+                        value={formData.gender}
+                        onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                        options={[
+                          { value: 'Male', label: 'Male' },
+                          { value: 'Female', label: 'Female' },
+                          { value: 'Other', label: 'Other' },
+                        ]}
+                      />
+                    </div>
+
+                    {/* Residential Address */}
+                    <Input
+                      id="reg-address"
+                      label="Residential Address"
+                      required
+                      placeholder="House No., Street / Village, City, District, State, PIN"
+                      value={formData.address}
+                      onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    />
+
+                    {/* Email ID & Mobile Number (10 Digits) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        id="reg-email"
+                        label="Email ID"
+                        type="email"
+                        required
+                        placeholder="e.g. rahul@example.com"
+                        value={formData.email}
+                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      />
+
+                      <div className="space-y-1">
+                        <Input
+                          id="reg-mobile"
+                          label="Mobile Number (Must be 10 Digits)"
+                          type="tel"
+                          required
+                          maxLength={10}
+                          placeholder="e.g. 9876543210"
+                          value={formData.mobile}
+                          onChange={handleMobileChange}
+                          helperText={`${formData.mobile.length}/10 digits${
+                            formData.mobile.length === 10 ? ' ✓ Valid' : ' (numbers only)'
+                          }`}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Aadhaar Number (12 Digits) */}
+                    <div className="space-y-1">
+                      <Input
+                        id="reg-aadhaar"
+                        label="Aadhaar No (Must be 12 Digits)"
+                        type="text"
+                        required
+                        maxLength={12}
+                        placeholder="e.g. 123456789012"
+                        value={formData.aadhaarNo}
+                        onChange={handleAadhaarChange}
+                        helperText={`${formData.aadhaarNo.length}/12 digits${
+                          formData.aadhaarNo.length === 12 ? ' ✓ Valid Aadhaar' : ' (numeric only)'
+                        }`}
+                      />
+                    </div>
+
+                    {/* Account Security Subsection */}
+                    <div className="pt-4 border-t border-gray-100 space-y-4">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-gray-800 uppercase tracking-wider">
+                        <Lock className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>Student Portal Password & Recovery Question</span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <Input
+                          id="reg-password"
+                          label="Create Password"
+                          type="password"
+                          required
+                          placeholder="Minimum 6 characters"
+                          value={formData.password}
+                          onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                        />
+                        <Input
+                          id="reg-confirm-password"
+                          label="Confirm Password"
+                          type="password"
+                          required
+                          placeholder="Re-enter password"
+                          value={formData.confirmPassword}
+                          onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <Select
+                          id="reg-sec-q"
+                          label="Security Question"
+                          required
+                          value={formData.securityQuestion}
+                          onChange={(e) => setFormData({ ...formData, securityQuestion: e.target.value })}
+                          options={securityQuestions}
+                        />
+                        <Input
+                          id="reg-sec-a"
+                          label="Security Answer"
+                          required
+                          placeholder="Your secret answer"
+                          value={formData.securityAnswer}
+                          onChange={(e) => setFormData({ ...formData, securityAnswer: e.target.value })}
+                        />
+                      </div>
+
+                      {/* Identity Document & Photo Upload */}
+                      <div className="p-3.5 bg-emerald-50/50 rounded-xl border border-emerald-200 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                            <Upload className="w-3.5 h-3.5 text-emerald-700" />
+                            Identity / Admission Document & Student Photo
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label htmlFor="reg-doc-file" className="block text-xs font-semibold text-gray-700 mb-1">
+                              Aadhaar Card <span className="text-red-500">*</span>
+                            </label>
+                            <input
+                              id="reg-doc-file"
+                              type="file"
+                              required
+                              accept="image/*,.pdf"
+                              onChange={(e) => handleSelectCompressedFile(e, 'documentFile')}
+                              className="block w-full text-xs text-gray-500 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-gray-200 rounded-lg bg-white"
+                            />
+                            {documentMeta && (
+                              <p className="text-[11px] text-emerald-800 font-semibold mt-1">
+                                ✓ {documentFile?.name} ({formatBytesCompact(documentMeta.finalSize)}
+                                {documentMeta.wasCompressed ? ` compressed from ${formatBytesCompact(documentMeta.originalSize)}` : ''})
+                              </p>
+                            )}
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-gray-700 mb-1">
+                              Student Photograph (Optional)
+                            </label>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) => handleSelectCompressedFile(e, 'profileImage')}
+                              className="block w-full text-xs text-gray-500 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-gray-200 rounded-lg bg-white"
+                            />
+                            {profileImageMeta && (
+                              <p className="text-[11px] text-emerald-800 font-semibold mt-1">
+                                ✓ {profileImageFile?.name} ({formatBytesCompact(profileImageMeta.finalSize)}
+                                {profileImageMeta.wasCompressed ? ` compressed from ${formatBytesCompact(profileImageMeta.originalSize)}` : ''})
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        {compressingDoc && (
+                          <p className="text-[11px] text-amber-700 font-semibold">Compressing uploaded file cleanly within 200 KB...</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ======================================================== */}
+                {/* SECTION 2: COURSE SELECTION */}
+                {/* ======================================================== */}
+                {step === 2 && (
+                  <div className="space-y-5 animate-fade-in">
+                    <div className="flex items-center gap-2 border-b border-gray-100 pb-2.5">
+                      <BookOpen className="w-5 h-5 text-emerald-700" />
+                      <div>
+                        <h3 className="text-base font-bold text-gray-900">Course & Branch Selection</h3>
+                      </div>
+                    </div>
+
+                    {/* 1. Branch Selection */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                        <Building2 className="w-3.5 h-3.5 text-emerald-700" />
+                        Select Preferred Branch / Center <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        id="reg-branch-select"
+                        required
+                        value={String(formData.branchId || '')}
+                        onChange={(e) => setFormData({ ...formData, branchId: e.target.value })}
+                        className="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                      >
+                        <option value="">Select Center Branch...</option>
+                        {branches.map((b) => (
+                          <option key={b.id} value={String(b.id)}>
+                            {b.name} ({b.city || 'Center'}{b.district ? `, ${b.district}` : ''}) — Code: {b.branchCode}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-[11px] text-gray-500">
+                        Primary branch where you will attend classes and appear for scheduled center examinations.
+                      </p>
+                    </div>
+
+                    {/* 2. Enroll Class Selection */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                        <GraduationCap className="w-3.5 h-3.5 text-emerald-700" />
+                        Select Enroll Class / Grade Level <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        id="reg-class-select"
+                        required
+                        value={formData.classLevel}
+                        onChange={(e) => setFormData({ ...formData, classLevel: e.target.value })}
+                        className="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition font-semibold text-emerald-900"
+                      >
+                        {branchClasses.length > 0 ? (
+                          branchClasses.map((clsName) => (
+                            <option key={clsName} value={clsName}>
+                              {clsName}
+                            </option>
+                          ))
+                        ) : (
+                          <option value="">No classes available for this branch</option>
+                        )}
+                      </select>
+                      <p className="text-[11px] text-emerald-700 font-medium">
+                        Showing classes offered at {selectedBranchObj?.name || 'this branch'}. Selecting this class filters available courses.
+                      </p>
+                    </div>
+
+                    {/* 3. Program / Course Selection (Filtered by Enrolled Class) */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                          <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
+                          Select Program / Course <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">
+                          {applicableCourses.length} Course{applicableCourses.length === 1 ? '' : 's'} Applicable
+                        </span>
+                      </div>
+
+                      <select
+                        id="reg-course-select"
+                        required
+                        value={formData.courseId}
+                        onChange={(e) => handleCourseChange(e.target.value)}
+                        className="w-full px-3 py-2.5 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition font-medium"
+                      >
+                        {applicableCourses.length > 0 ? (
+                          applicableCourses.map((c) => (
+                            <option key={c.id} value={String(c.id)}>
+                              {c.code || 'CRS'}: {c.name} {c.classLevel ? `[${c.classLevel}]` : ''} — Fee: {formatPriceOptionText(c)}
+                            </option>
+                          ))
+                        ) : (
+                          <option value="">No courses available for selected branch and class</option>
+                        )}
+                      </select>
+
+                      {/* Course summary badge */}
+                      {selectedCourseObj && (
+                        <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100 text-xs text-emerald-900 flex items-center justify-between gap-2 mt-2">
+                          <div>
+                            <span className="font-bold block text-emerald-950">
+                              {selectedCourseObj.name}
+                            </span>
+                            <span className="text-[11px] text-emerald-700">
+                              Duration: {selectedCourseObj.duration || 'Full Session'} • Applicable Class: {selectedCourseObj.classLevel || formData.classLevel}
+                            </span>
+                          </div>
+                          <div className="bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200 shadow-2xs">
+                            <PriceDisplay
+                              item={selectedCourseObj}
+                              size="xs"
+                              align="right"
+                              priceClassName="text-emerald-800"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 4. Batch Preference Selection */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                        <Layers className="w-3.5 h-3.5 text-emerald-700" />
+                        Select Batch Preference
+                      </label>
+                      <select
+                        id="reg-batch-select"
+                        value={formData.batchId}
+                        onChange={(e) => setFormData({ ...formData, batchId: e.target.value })}
+                        className="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                      >
+                        {selectedCourseObj?.batches?.length > 0 ? (
+                          selectedCourseObj.batches.map((b) => (
+                            <option key={b.id} value={String(b.id)}>
+                              {b.name} ({b.schedule || 'Regular Timing'})
+                            </option>
+                          ))
+                        ) : (
+                          <option value="">No batch configured yet (Optional)</option>
+                        )}
+                      </select>
+                      <p className="text-[11px] text-gray-500">
+                        Choose your primary batch timing preference for classes and teacher interactions.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* ======================================================== */}
+                {/* SECTION 3: PAYMENT SECTION (3 OPTIONS) */}
+                {/* ======================================================== */}
+                {step === 3 && (
+                  <div className="space-y-6 animate-fade-in">
+                    <div className="flex items-center gap-2 border-b border-gray-100 pb-2.5">
+                      <CreditCard className="w-5 h-5 text-emerald-700" />
+                      <div>
+                        <h3 className="text-base font-bold text-gray-900">Payment Options</h3>
+                      </div>
+                    </div>
+
+                    {/* Payment Options Cards: Show Online Exam options ONLY when subscription plans are given */}
+                    <div className={`grid grid-cols-1 ${hasSubscriptionPlans ? 'md:grid-cols-3' : 'md:grid-cols-1'} gap-3.5`}>
+                      {/* 1st Option: Full Admission with Online Exam Fees (Shown only if subscription plans exist) */}
+                      {hasSubscriptionPlans && (
+                        <div
+                          id="option-full-admission"
+                          onClick={() => setFormData({ ...formData, enrollmentType: 'FULL_ADMISSION_WITH_EXAMS' })}
+                          className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
+                            effectiveEnrollmentType === 'FULL_ADMISSION_WITH_EXAMS'
+                              ? 'border-emerald-600 bg-emerald-50/60 shadow-md ring-1 ring-emerald-500'
+                              : 'border-gray-200 bg-white hover:border-emerald-300 hover:bg-gray-50/50'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-[10px] bg-emerald-700 text-white font-extrabold px-2 py-0.5 rounded shadow-2xs">
+                                10% INSTANT DISCOUNT
+                              </span>
+                              {effectiveEnrollmentType === 'FULL_ADMISSION_WITH_EXAMS' && (
+                                <CheckCircle className="w-4 h-4 text-emerald-700" />
+                              )}
+                            </div>
+                            <h4 className="font-extrabold text-sm text-gray-900 leading-snug">
+                              1. Full Admission + Online Exams
+                            </h4>
+                            <p className="text-[11px] text-gray-600 mt-1.5 leading-relaxed">
+                              Full course access + complete online exam access based on plan with an <strong>instant 10% discount</strong>.
+                            </p>
+                          </div>
+
+                          <div className="mt-3 pt-2.5 border-t border-emerald-200/60">
+                            <div className="text-[10px] text-emerald-800 font-bold flex items-center gap-1">
+                              <Percent className="w-3 h-3 text-emerald-700" />
+                              <span>Course + Online Exams</span>
+                            </div>
+                            <span className="text-[10px] text-gray-500 block mt-0.5">
+                              Receives Temporary Subscription ID
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 2nd Option: Course Fees Only */}
+                      <div
+                        id="option-course-only"
+                        onClick={() => setFormData({ ...formData, enrollmentType: 'COURSE_ONLY' })}
+                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
+                          effectiveEnrollmentType === 'COURSE_ONLY'
+                            ? 'border-emerald-600 bg-emerald-50/60 shadow-md ring-1 ring-emerald-500'
+                            : 'border-gray-200 bg-white hover:border-emerald-300 hover:bg-gray-50/50'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded">
+                              COURSE FEES
+                            </span>
+                            {effectiveEnrollmentType === 'COURSE_ONLY' && (
+                              <CheckCircle className="w-4 h-4 text-emerald-700" />
+                            )}
+                          </div>
+                          <h4 className="font-extrabold text-sm text-gray-900 leading-snug">
+                            {hasSubscriptionPlans ? '2. Course Fees Only' : 'Course Admission Fees'}
+                          </h4>
+                          <p className="text-[11px] text-gray-600 mt-1.5 leading-relaxed">
+                            Pay course fees for full access to study materials, PDFs, and lectures.
+                          </p>
+                        </div>
+
+                        <div className="mt-3 pt-2.5 border-t border-gray-200">
+                          <div className="text-[10px] text-gray-700 font-semibold flex items-center gap-1 mb-1">
+                            <Check className="w-3 h-3 text-gray-500" />
+                            <span>Curriculum Materials Access</span>
+                          </div>
+                          <PriceDisplay
+                            item={selectedCourseObj || { price: feeCalculation.coursePrice }}
+                            size="xs"
+                            priceClassName="text-gray-800"
+                          />
+                        </div>
+                      </div>
+
+                      {/* 3rd Option: Online Exam Fees Only (Shown only if subscription plans exist) */}
+                      {hasSubscriptionPlans && (
+                        <div
+                          id="option-exam-only"
+                          onClick={() => setFormData({ ...formData, enrollmentType: 'EXAM_ONLY' })}
+                          className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
+                            effectiveEnrollmentType === 'EXAM_ONLY'
+                              ? 'border-emerald-600 bg-emerald-50/60 shadow-md ring-1 ring-emerald-500'
+                              : 'border-gray-200 bg-white hover:border-emerald-300 hover:bg-gray-50/50'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-[10px] bg-purple-100 text-purple-800 font-bold px-2 py-0.5 rounded">
+                                EXAMS ONLY
+                              </span>
+                              {effectiveEnrollmentType === 'EXAM_ONLY' && (
+                                <CheckCircle className="w-4 h-4 text-emerald-700" />
+                              )}
+                            </div>
+                            <h4 className="font-extrabold text-sm text-gray-900 leading-snug">
+                              3. Online Exam Fees Only
+                            </h4>
+                            <p className="text-[11px] text-gray-600 mt-1.5 leading-relaxed">
+                              Pay only online examination fees for timed tests, automated scoring, AI assessments, and OMR generator.
+                            </p>
+                          </div>
+
+                          <div className="mt-3 pt-2.5 border-t border-gray-200">
+                            <div className="text-[10px] text-purple-800 font-semibold flex items-center gap-1 mb-1">
+                              <Check className="w-3 h-3 text-purple-600" />
+                              <span>Full Online Examination Portal</span>
+                            </div>
+                            <PriceDisplay
+                              item={selectedPlanObj || { price: feeCalculation.examPlanPrice }}
+                              size="xs"
+                              priceClassName="text-purple-900"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Examination Plan Selector (Shown only when subscription plans are given and an exam mode is selected) */}
+                    {hasSubscriptionPlans &&
+                      (effectiveEnrollmentType === 'FULL_ADMISSION_WITH_EXAMS' ||
+                        effectiveEnrollmentType === 'EXAM_ONLY') && (
+                      <div className="space-y-3 p-4 bg-gray-50 rounded-xl border border-gray-200 animate-fade-in">
+                        <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider">
+                          Select Online Examination Subscription Plan:
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {plans.map((p) => {
+                            const isSelected = String(p.id) === String(formData.planId);
+                            return (
+                              <div
+                                key={p.id}
+                                onClick={() => setFormData({ ...formData, planId: String(p.id) })}
+                                className={`p-3 rounded-lg border-2 cursor-pointer text-left transition-all ${
+                                  isSelected
+                                    ? 'border-emerald-700 bg-white shadow-xs'
+                                    : 'border-gray-200 bg-white/70 hover:border-gray-300'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <h5 className="text-xs font-bold text-gray-900">{p.name}</h5>
+                                  {isSelected && <Check className="w-3.5 h-3.5 text-emerald-700" />}
+                                </div>
+                                <div className="my-1.5">
+                                  <PriceDisplay item={p} size="sm" priceClassName="text-emerald-800" />
+                                </div>
+                                <div className="text-[10px] text-gray-500">
+                                  Valid for {p.durationDays} Days • {p.maxExams || 50} Exams
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Fee Calculation Breakdown Card */}
+                    <div className="p-4 bg-emerald-50/50 rounded-xl border border-emerald-200 space-y-2">
+                      <div className="flex items-center justify-between border-b border-emerald-200/60 pb-2">
+                        <span className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                          <Tag className="w-3.5 h-3.5 text-emerald-700" />
+                          <span>Admission Fee Breakdown:</span>
+                        </span>
+                        <span className="text-xs text-gray-600 font-medium">
+                          Selected Mode:{' '}
+                          <strong className="text-gray-900">
+                            {effectiveEnrollmentType === 'FULL_ADMISSION_WITH_EXAMS'
+                              ? 'Full Admission + Exams'
+                              : effectiveEnrollmentType === 'COURSE_ONLY'
+                              ? 'Course Fees Only'
+                              : 'Online Exams Only'}
+                          </strong>
+                        </span>
+                      </div>
+
+                      {effectiveEnrollmentType === 'FULL_ADMISSION_WITH_EXAMS' && (
+                        <>
+                          <div className="flex justify-between text-xs text-gray-600">
+                            <span>Course Fee ({selectedCourseObj?.name || 'Selected Program'}):</span>
+                            <span>
+                              {hasStrikethroughPrice(selectedCourseObj) && (
+                                <del className="text-gray-400 mr-1.5">₹{Number(selectedCourseObj.originalPrice).toLocaleString('en-IN')}</del>
+                              )}
+                              ₹{feeCalculation.coursePrice}
+                            </span>
+                          </div>
+                          {hasCustomPrice(selectedCourseObj) && (
+                            <div className="flex justify-between text-[11px] text-gray-600 pl-2">
+                              <span>{selectedCourseObj.customPriceLabel} (Course):</span>
+                              <span className="font-semibold text-gray-800">₹{Number(selectedCourseObj.customPriceAmount || 0).toLocaleString('en-IN')}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between text-xs text-gray-600">
+                            <span>Online Exam Plan ({selectedPlanObj?.name || 'Exam Plan'}):</span>
+                            <span>
+                              {hasStrikethroughPrice(selectedPlanObj) && (
+                                <del className="text-gray-400 mr-1.5">₹{Number(selectedPlanObj.originalPrice).toLocaleString('en-IN')}</del>
+                              )}
+                              ₹{feeCalculation.examPlanPrice}
+                            </span>
+                          </div>
+                          {hasCustomPrice(selectedPlanObj) && (
+                            <div className="flex justify-between text-[11px] text-gray-600 pl-2">
+                              <span>{selectedPlanObj.customPriceLabel} (Plan):</span>
+                              <span className="font-semibold text-gray-800">₹{Number(selectedPlanObj.customPriceAmount || 0).toLocaleString('en-IN')}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between text-xs text-gray-500 border-t border-emerald-100 pt-1">
+                            <span>Subtotal:</span>
+                            <span>₹{feeCalculation.subtotal}</span>
+                          </div>
+                          <div className="flex justify-between text-xs font-bold text-emerald-800 bg-emerald-100/70 p-1.5 rounded">
+                            <span>Discount:</span>
+                            <span>-₹{feeCalculation.discountAmount}</span>
+                          </div>
+                        </>
+                      )}
+
+                      {effectiveEnrollmentType === 'COURSE_ONLY' && (
+                        <>
+                          <div className="flex justify-between text-xs text-gray-600">
+                            <span>Course Enrollment Fee ({selectedCourseObj?.name || 'Selected Program'}):</span>
+                            <span className="font-bold text-gray-900">
+                              {hasStrikethroughPrice(selectedCourseObj) && (
+                                <del className="text-gray-400 font-normal mr-1.5">₹{Number(selectedCourseObj.originalPrice).toLocaleString('en-IN')}</del>
+                              )}
+                              ₹{feeCalculation.coursePrice}
+                            </span>
+                          </div>
+                          {hasCustomPrice(selectedCourseObj) && (
+                            <div className="flex justify-between text-[11px] text-gray-600 pl-2">
+                              <span>{selectedCourseObj.customPriceLabel}:</span>
+                              <span className="font-semibold text-gray-800">₹{Number(selectedCourseObj.customPriceAmount || 0).toLocaleString('en-IN')}</span>
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      {effectiveEnrollmentType === 'EXAM_ONLY' && (
+                        <>
+                          <div className="flex justify-between text-xs text-gray-600">
+                            <span>Online Exam Fee ({selectedPlanObj?.name || 'Exam Plan'}):</span>
+                            <span className="font-bold text-gray-900">
+                              {hasStrikethroughPrice(selectedPlanObj) && (
+                                <del className="text-gray-400 font-normal mr-1.5">₹{Number(selectedPlanObj.originalPrice).toLocaleString('en-IN')}</del>
+                              )}
+                              ₹{feeCalculation.examPlanPrice}
+                            </span>
+                          </div>
+                          {hasCustomPrice(selectedPlanObj) && (
+                            <div className="flex justify-between text-[11px] text-gray-600 pl-2">
+                              <span>{selectedPlanObj.customPriceLabel}:</span>
+                              <span className="font-semibold text-gray-800">₹{Number(selectedPlanObj.customPriceAmount || 0).toLocaleString('en-IN')}</span>
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      <div className="flex justify-between items-center pt-2 border-t border-emerald-200">
+                        <span className="text-sm font-extrabold text-gray-900">Total Payable Amount:</span>
+                        <span className="text-xl font-extrabold text-emerald-800">
+                          ₹{feeCalculation.finalPayable}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Official Institute Payment Information & UTR Input */}
+                    {feeCalculation.finalPayable > 0 && (() => {
+                      const isQrVisible = paymentSettings.payment_qr_code_enabled !== 'false';
+                      const isDynamicQr =
+                        isQrVisible &&
+                        paymentSettings.payment_dynamic_qr_enabled === 'true' &&
+                        Boolean(paymentSettings.payment_upi_id);
+                      const isStaticQr =
+                        isQrVisible && !isDynamicQr && Boolean(paymentSettings.payment_qr_code_url);
+                      const paymentNote =
+                        effectiveEnrollmentType === 'COURSE_ONLY'
+                          ? selectedCourseObj?.name || 'Course Admission'
+                          : effectiveEnrollmentType === 'EXAM_ONLY'
+                          ? selectedPlanObj?.name || 'Exam Subscription'
+                          : `${selectedCourseObj?.code || 'Course'} + ${selectedPlanObj?.name || 'Plan'}`;
+
+                      return (
+                      <div className="p-4 bg-white rounded-xl border border-gray-200 space-y-4 shadow-2xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                            <QrCode className="w-4 h-4 text-emerald-700" />
+                            <span>Official Institute Payment Gateway Details</span>
+                          </span>
+                          <span className="text-xs font-extrabold text-emerald-800">
+                            Pay: ₹{feeCalculation.finalPayable}
+                          </span>
+                        </div>
+
+                        {(isDynamicQr || isStaticQr) && (
+                          <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 flex flex-col sm:flex-row items-center gap-4">
+                            <div className="w-40 h-40 sm:w-44 sm:h-44 p-2 bg-white border-2 border-dashed border-emerald-300 rounded-xl flex items-center justify-center flex-shrink-0 shadow-xs">
+                              {isDynamicQr ? (
+                                <UpiQrCode
+                                  upiId={paymentSettings.payment_upi_id}
+                                  payeeName={paymentSettings.payment_account_name}
+                                  amount={feeCalculation.finalPayable}
+                                  note={paymentNote}
+                                  size={168}
+                                />
+                              ) : (
+                                <img
+                                  src={resolveBackendAssetUrl(paymentSettings.payment_qr_code_url)}
+                                  alt="Institutional Payment QR Code"
+                                  className="w-full h-full object-contain rounded-lg"
+                                />
+                              )}
+                            </div>
+
+                            <div className="flex-1 space-y-2 text-center sm:text-left">
+                              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                                <Badge variant="success" size="sm">
+                                  {isDynamicQr ? 'Dynamic UPI QR Active' : 'Static QR Active'}
+                                </Badge>
+                                <span className="text-xs font-extrabold text-emerald-900">
+                                  Amount: ₹{feeCalculation.finalPayable}
+                                </span>
+                              </div>
+                              <p className="text-xs font-bold text-gray-900">
+                                {isDynamicQr
+                                  ? 'Scan with Google Pay, PhonePe, Paytm or any UPI app — amount fills automatically'
+                                  : 'Scan QR Code with any UPI app to pay'}
+                              </p>
+                              <p className="text-[11px] text-gray-600">
+                                {isDynamicQr
+                                  ? `No manual amount entry needed. ₹${Number(feeCalculation.finalPayable).toFixed(2)} for your selected ${
+                                      effectiveEnrollmentType === 'COURSE_ONLY'
+                                        ? 'course'
+                                        : effectiveEnrollmentType === 'EXAM_ONLY'
+                                        ? 'subscription plan'
+                                        : 'course & subscription'
+                                    } is embedded inside this QR.`
+                                  : `Please enter exact payable amount ₹${feeCalculation.finalPayable} after scanning.`}
+                              </p>
+                              {isDynamicQr && paymentSettings.payment_upi_id && (
+                                <div className="pt-1 flex flex-col items-center sm:items-start">
+                                  <UpiPayButton
+                                    upiId={paymentSettings.payment_upi_id}
+                                    payeeName={paymentSettings.payment_account_name}
+                                    amount={feeCalculation.finalPayable}
+                                    note={paymentNote}
+                                    label={`Pay ₹${feeCalculation.finalPayable} in UPI App`}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          {/* UPI Payment */}
+                          <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
+                            <span className="text-[10px] text-gray-500 font-bold uppercase block">
+                              Institute UPI ID
+                            </span>
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono font-bold text-gray-900">
+                                {paymentSettings.payment_upi_id}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={copyUpiId}
+                                className="text-emerald-700 hover:text-emerald-900 p-1"
+                                title="Copy UPI ID"
+                              >
+                                {copiedUpi ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
+                            <p className="text-[10px] text-gray-500">Google Pay, PhonePe, Paytm, or BHIM</p>
+                          </div>
+
+                          {/* Bank Transfer */}
+                          <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] text-gray-500 font-bold uppercase block">
+                                Bank Transfer (NEFT/IMPS)
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setShowBankDetails(!showBankDetails)}
+                                className="text-[10px] text-emerald-700 font-semibold underline"
+                              >
+                                {showBankDetails ? 'Hide Details' : 'View Account'}
+                              </button>
+                            </div>
+                            <span className="font-medium text-gray-800 block">
+                              {paymentSettings.payment_account_name} ({paymentSettings.payment_bank_name})
+                            </span>
+                            {showBankDetails && (
+                              <div className="text-[10px] font-mono text-gray-700 pt-1 space-y-0.5 border-t border-gray-200">
+                                <p>A/C: {paymentSettings.payment_account_number}</p>
+                                <p>IFSC: {paymentSettings.payment_ifsc_code}</p>
+                                <p>Branch: {paymentSettings.payment_branch}</p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Transaction ID and Proof Upload */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                          <Input
+                            id="reg-transaction-id"
+                            label="Transaction ID / UTR Reference Number"
+                            required
+                            placeholder="e.g. UPI-202612345678"
+                            value={formData.transactionId}
+                            onChange={(e) => setFormData({ ...formData, transactionId: e.target.value })}
+                            helperText="Enter 12-digit UPI reference or bank transaction ID."
+                          />
+
+                          <div>
+                            <label htmlFor="reg-payment-proof" className="block text-xs font-semibold text-gray-700 mb-1">
+                              Payment Receipt / Screenshot Image <span className="text-red-500">*</span>
+                            </label>
+                            <input
+                              id="reg-payment-proof"
+                              type="file"
+                              accept="image/*"
+                              required={feeCalculation.finalPayable > 0}
+                              onChange={(e) => handleSelectCompressedFile(e, 'paymentProof')}
+                              className="block w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+                            />
+                            {proofMeta ? (
+                              <p className="text-[10px] text-emerald-800 font-semibold mt-1">
+                                ✓ {proofFile?.name} ({formatBytesCompact(proofMeta.finalSize)}
+                                {proofMeta.wasCompressed ? ` compressed from ${formatBytesCompact(proofMeta.originalSize)}` : ''})
+                              </p>
+                            ) : (
+                              <p className="text-[10px] text-gray-500 mt-1">Upload a payment screenshot image (JPG, PNG, WebP).</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      );
+                    })()}
+
+                    {/* Summary & Terms Checkbox */}
+                    <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 text-xs space-y-2">
+                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500">Applicant:</span>
+                        <span className="font-bold text-gray-900">{formData.fullName}</span>
+                      </div>
+                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500">Father's Name / Mother's Name:</span>
+                        <span className="font-bold text-gray-900">
+                          {formData.fatherName} / {formData.motherName}
+                        </span>
+                      </div>
+                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500">Mobile / Aadhaar:</span>
+                        <span className="font-bold text-gray-900">
+                          {formData.mobile} / {formData.aadhaarNo}
+                        </span>
+                      </div>
+                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500">Preferred Branch:</span>
+                        <span className="font-bold text-emerald-800">
+                          {selectedBranchObj?.name || 'Selected Center Branch'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500">Enrolled Class:</span>
+                        <span className="font-bold text-emerald-800">{formData.classLevel}</span>
+                      </div>
+                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500">Selected Program:</span>
+                        <span className="font-bold text-emerald-800">
+                          {selectedCourseObj?.name || 'Selected Program'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Final Fee to Pay:</span>
+                        <span className="font-extrabold text-emerald-800">₹{feeCalculation.finalPayable}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1 text-xs text-gray-700">
+                      <input
+                        type="checkbox"
+                        id="terms"
+                        required
+                        checked={formData.agreedToTerms}
+                        onChange={(e) => setFormData({ ...formData, agreedToTerms: e.target.checked })}
+                        className="rounded text-emerald-700 focus:ring-emerald-600 h-4 w-4"
+                      />
+                      <label htmlFor="terms">
+                        I confirm that the personal, academic, and fee payment details submitted above are authentic and accurate.
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {/* Wizard Navigation Buttons */}
+                <div className="flex items-center justify-between pt-5 border-t border-gray-100">
+                  {step > 1 ? (
+                    <Button type="button" variant="outline" size="sm" onClick={handleBack}>
+                      <ArrowLeft className="w-4 h-4 mr-1" />
+                      Previous Section
+                    </Button>
+                  ) : (
+                    <div></div>
+                  )}
+
+                  {step < 3 ? (
+                    <Button type="button" size="sm" onClick={handleNext}>
+                      Continue to Next Section
+                      <ArrowRight className="w-4 h-4 ml-1" />
+                    </Button>
+                  ) : (
+                    <Button type="submit" size="sm" loading={loading}>
+                      Complete Admission Registration
+                      <CheckCircle className="w-4 h-4 ml-1.5" />
+                    </Button>
+                  )}
+                </div>
+              </form>
+            </Card>
+          ) : null}
+
+          <div className="text-center mt-6 text-xs text-gray-500 print:hidden">
+            Already have an admission ID?{' '}
+            <Link href="/login" className="font-bold text-emerald-700 hover:underline">
+              Sign in to Portal
+            </Link>
+          </div>
+        </div>
+      </main>
+
+      <PublicFooter />
+    </div>
+  );
+}

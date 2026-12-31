@@ -1,0 +1,9 @@
+# RFC 9116 Security Disclosure Policy — LSC ExamHub (Learn Study Center)
+
+Contact: mailto:support@learnstudycenter.com
+Contact: tel:+91-98765-43210
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en, bn, hi
+Canonical: https://learnstudycenter.com/.well-known/security.txt
+Policy: https://learnstudycenter.com/contact
+Hiring: https://learnstudycenter.com/about

@@ -1,0 +1,18 @@
+# LSC ExamHub — Learn Study Center
+
+> LSC ExamHub is an institutional Learning Management, Online Examination, and OMR Processing platform operated by Learn Study Center. It powers multi-branch coaching centers with digital study materials, server-timed online exams, printable A4 OMR processing, online classes, and branch affiliation workflows.
+
+## Public Pages
+
+- [Home](https://learnstudycenter.com/): Overview of LSC ExamHub programs, highlights, and academic ecosystem.
+- [Courses & Batches](https://learnstudycenter.com/courses): Active academic courses, syllabus modules, class levels, and batch timings.
+- [Subscription Plans & Pricing](https://learnstudycenter.com/pricing): Examination subscription tiers and fee structures.
+- [Student Registration & Admission Tracking](https://learnstudycenter.com/register): Online 3-step student admission form and Aadhaar / ID tracking.
+- [About Learn Study Center](https://learnstudycenter.com/about): Institutional mission, academic standards, and multi-branch infrastructure.
+- [Contact & Campus Support](https://learnstudycenter.com/contact): Campus location, contact phone, email support, and inquiry portal.
+- [Student & Staff Login](https://learnstudycenter.com/login): Unified authentication portal for students, faculty, exam controllers, and administrators.
+
+## Extended Reference
+
+- [Full Documentation (llms-full.txt)](https://learnstudycenter.com/llms-full.txt): Complete platform specification for AI assistants and search indexers.
+- [XML Sitemap](https://learnstudycenter.com/sitemap.xml): Search engine URL discovery index.
