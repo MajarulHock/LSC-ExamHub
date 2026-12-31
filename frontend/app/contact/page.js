@@ -90,7 +90,7 @@ export default function ContactPage() {
     <div className="min-h-screen flex flex-col bg-canvas">
       <PublicNavbar />
 
-      <main className="flex-1 py-16">
+      <main className="flex-1 py-8 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           {/* Header */}
           {showHeader && (
@@ -183,7 +183,7 @@ export default function ContactPage() {
               {/* Inquiry Form Column */}
               {showForm && (
                 <div className={`${(showInfo || showUpi) ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
-                  <Card className="border-gray-200 p-8">
+                  <Card className="border-gray-200 p-5 sm:p-8">
                     {submitted ? (
                       <div className="py-12 text-center space-y-4">
                         <div className="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto">
@@ -261,7 +261,7 @@ export default function ContactPage() {
                             required
                             rows={4}
                             placeholder="How can we assist you?"
-                            className="w-full rounded-lg border border-gray-300 p-3 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                            className="w-full rounded-lg border border-gray-300 p-3 text-base md:text-sm focus:outline-none focus:ring-1 focus:ring-emerald-600"
                             value={formData.message}
                             onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                           />

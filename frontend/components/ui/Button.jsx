@@ -34,10 +34,10 @@ export default function Button({
   };
 
   const sizes = {
-    xs: 'text-xs px-2.5 py-1.5 min-h-[30px] gap-1.5 leading-none',
-    sm: 'text-xs px-3.5 py-2 min-h-[36px] gap-1.5 leading-none',
-    md: 'text-sm px-4 py-2 min-h-[40px] gap-2 leading-tight',
-    lg: 'text-base px-6 py-2.5 min-h-[46px] gap-2.5 leading-tight',
+    xs: 'text-xs px-3 py-1.5 min-h-[36px] sm:min-h-[30px] gap-1.5 leading-snug',
+    sm: 'text-sm sm:text-xs px-3.5 py-2 min-h-[42px] sm:min-h-[36px] gap-2 leading-snug',
+    md: 'text-sm px-4 py-2.5 min-h-[44px] sm:min-h-[40px] gap-2 leading-snug',
+    lg: 'text-base px-6 py-3 min-h-[48px] gap-2.5 leading-snug',
   };
 
   return (

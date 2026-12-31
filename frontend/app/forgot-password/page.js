@@ -105,9 +105,9 @@ export default function ForgotPasswordPage() {
     <div className="min-h-screen flex flex-col bg-canvas">
       <PublicNavbar />
 
-      <main className="flex-1 py-16">
+      <main className="flex-1 py-8 sm:py-16">
         <div className="max-w-md mx-auto px-4 sm:px-6">
-          <Card className="border-gray-200 p-8 shadow-subtle bg-white">
+          <Card className="border-gray-200 p-5 sm:p-8 shadow-subtle bg-white">
             <div className="text-center mb-6">
               <div className="w-12 h-12 bg-emerald-100 text-emerald-800 rounded-xl flex items-center justify-center mx-auto mb-3">
                 <KeyRound className="w-6 h-6" />
@@ -173,11 +173,11 @@ export default function ForgotPasswordPage() {
                       onChange={(e) => setSecurityAnswer(e.target.value)}
                     />
 
-                    <div className="flex gap-2">
-                      <Button type="button" variant="outline" size="sm" onClick={() => setStep(1)}>
+                    <div className="flex flex-col-reverse sm:flex-row gap-3">
+                      <Button type="button" variant="outline" size="sm" onClick={() => setStep(1)} className="w-full sm:w-auto">
                         <ArrowLeft className="w-4 h-4 mr-1" /> Back
                       </Button>
-                      <Button type="submit" loading={loading} size="sm" className="flex-1">
+                      <Button type="submit" loading={loading} size="sm" className="w-full sm:flex-1">
                         Verify Answer
                       </Button>
                     </div>

@@ -553,7 +553,7 @@ export default function AdminQuestionsPage() {
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Question Type Tabs */}
-          <div className="flex items-center gap-1 bg-gray-50 p-1 rounded-lg border border-gray-200 text-xs overflow-x-auto">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-gray-50 p-1.5 rounded-xl border border-gray-200 text-xs overflow-x-auto">
             {[
               { label: 'All Types', value: 'ALL' },
               { label: 'MCQ Single', value: 'MCQ_SINGLE' },
@@ -563,7 +563,7 @@ export default function AdminQuestionsPage() {
               <button
                 key={tab.value}
                 onClick={() => setActiveTab(tab.value)}
-                className={`px-3 py-1.5 rounded-md font-medium whitespace-nowrap tab-btn-smooth transition-all ${
+                className={`px-3 py-1.5 min-h-[36px] rounded-lg font-medium whitespace-nowrap tab-btn-smooth transition-all ${
                   activeTab === tab.value
                     ? 'bg-emerald-700 text-white font-bold shadow-xs'
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'

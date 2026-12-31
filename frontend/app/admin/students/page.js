@@ -837,7 +837,7 @@ export default function AdminStudentsPage() {
         {/* Row 1: Status Tabs + Branch & Class Selectors (Uniform h-9 rounded-lg controls) */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-gray-100">
           {!['EXAM_CONTROLLER'].includes(currentUser?.role) && (
-            <div className="flex flex-wrap items-center gap-1 bg-gray-100 p-1 rounded-lg border border-gray-200 text-xs w-full lg:w-auto">
+            <div className="flex flex-wrap items-center gap-2 bg-gray-100 p-1.5 rounded-xl border border-gray-200 text-xs w-full lg:w-auto">
               {[
                 { label: 'All Statuses', value: '' },
                 { label: 'Pending Approval', value: 'PENDING' },
@@ -851,7 +851,7 @@ export default function AdminStudentsPage() {
                     setStatusFilter(f.value);
                     setPage(1);
                   }}
-                  className={`px-3 py-1.5 min-h-[30px] rounded-md font-semibold transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 min-h-[36px] rounded-lg font-semibold transition-all cursor-pointer ${
                     statusFilter === f.value
                       ? 'bg-emerald-700 text-white shadow-xs'
                       : 'text-gray-600 hover:text-gray-900 hover:bg-white'

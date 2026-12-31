@@ -584,13 +584,13 @@ export default function PublicFooter() {
                     placeholder="e.g. BRREQ-2026-000001"
                     value={trackInput}
                     onChange={(e) => setTrackInput(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-gray-900 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3 py-2.5 text-base md:text-xs min-h-[44px] md:min-h-[38px] font-mono rounded-lg bg-gray-900 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={trackingLoading}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="min-h-[44px] md:min-h-[38px] px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-sm md:text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Search className="w-3.5 h-3.5" />
                   <span>{trackingLoading ? 'Checking...' : 'Track Request'}</span>

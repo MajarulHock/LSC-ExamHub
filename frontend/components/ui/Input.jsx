@@ -42,7 +42,7 @@ export default function Input({
           placeholder={placeholder}
           disabled={disabled}
           required={required}
-          className={`block w-full rounded-lg border text-sm transition-colors py-2.5 ${
+          className={`block w-full rounded-lg border text-base md:text-sm min-h-[44px] md:min-h-[40px] transition-colors py-2.5 ${
             Icon ? 'pl-10' : 'pl-3.5'
           } pr-3.5 ${
             error

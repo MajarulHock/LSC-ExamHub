@@ -330,7 +330,7 @@ function LoginForm() {
       <div
         className={`${
           showLeftPanel ? 'md:w-1/2' : 'w-full max-w-xl mx-auto'
-        } flex-1 p-5 sm:p-10 lg:p-16 flex items-center justify-center bg-white min-w-0`}
+        } flex-1 px-4 py-6 sm:p-10 lg:p-16 flex items-center justify-center bg-white min-w-0`}
       >
         <div className="w-full max-w-md space-y-6 sm:space-y-8">
           <div>
@@ -379,7 +379,7 @@ function LoginForm() {
                     setUserType(e.target.value);
                     setErrorMsg('');
                   }}
-                  className="block w-full rounded-lg border border-gray-300 bg-white text-sm text-gray-900 py-2.5 pl-10 pr-3.5 focus:outline-none focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
+                  className="block w-full rounded-lg border border-gray-300 bg-white text-base md:text-sm min-h-[44px] md:min-h-[40px] text-gray-900 py-2.5 pl-10 pr-3.5 focus:outline-none focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
                 >
                   <option value="">-- Select User Type First --</option>
                   {USER_TYPE_OPTIONS.map((opt) => (
@@ -426,10 +426,10 @@ function LoginForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
-                <div className="flex justify-end mt-1.5">
+                <div className="flex justify-end mt-2">
                   <Link
                     href="/forgot-password"
-                    className="text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+                    className="inline-block py-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
                   >
                     Forgot Password?
                   </Link>

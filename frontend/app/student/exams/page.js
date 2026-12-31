@@ -87,12 +87,12 @@ export default function StudentExamsPage() {
         </div>
 
         {/* Tab Filters */}
-        <div className="flex flex-wrap items-center gap-1 bg-gray-100 p-1 rounded-lg border border-gray-200">
+        <div className="flex flex-wrap items-center gap-2 bg-gray-100 p-1.5 rounded-xl border border-gray-200 w-full sm:w-auto">
           {['ALL', 'LIVE', 'SCHEDULED', 'ENDED'].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg tab-btn-smooth transition-all whitespace-nowrap ${
+              className={`px-3.5 py-2 min-h-[38px] text-xs font-semibold rounded-lg tab-btn-smooth transition-all whitespace-nowrap ${
                 activeTab === tab
                   ? 'bg-emerald-700 text-white shadow-xs'
                   : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'

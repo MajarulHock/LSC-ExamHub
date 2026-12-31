@@ -33,7 +33,7 @@ export default function Select({
         onChange={onChange}
         disabled={disabled}
         required={required}
-        className={`block w-full rounded-lg border text-sm py-2.5 px-3.5 bg-white transition-colors ${
+        className={`block w-full rounded-lg border text-base md:text-sm min-h-[44px] md:min-h-[40px] py-2.5 px-3.5 bg-white transition-colors ${
           error
             ? 'border-red-300 text-red-900 focus:ring-red-500 focus:border-red-500'
             : 'border-gray-300 text-gray-900 focus:ring-emerald-600 focus:border-emerald-600'

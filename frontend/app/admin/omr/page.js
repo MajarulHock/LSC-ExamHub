@@ -1306,12 +1306,12 @@ export default function AdminOMRSuitePage() {
         };
 
         return (
-          <div className="no-print bg-white rounded-2xl border border-gray-200 p-1.5 shadow-subtle flex items-center gap-1">
+          <div className="no-print bg-white rounded-2xl border border-gray-200 p-2 shadow-subtle flex items-center gap-2">
             <button
               type="button"
               onClick={() => optionBarRef.current?.scrollBy({ left: -220, behavior: 'smooth' })}
               aria-label="Scroll option bar left"
-              className="lg:hidden p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 shrink-0 cursor-pointer"
+              className="lg:hidden p-2 min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 shrink-0 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -1320,7 +1320,7 @@ export default function AdminOMRSuitePage() {
               ref={optionBarRef}
               role="tablist"
               aria-label="OMR Suite Modules"
-              className="flex-1 flex items-center gap-1 overflow-x-auto flex-nowrap scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="tab-scroll-strip flex-1 flex items-center gap-2 overflow-x-auto flex-nowrap scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {navOptions.map((tab, idx) => {
                 const Icon = tab.icon;
@@ -1636,7 +1636,7 @@ export default function AdminOMRSuitePage() {
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl border border-gray-200 w-fit">
+                <div className="flex flex-wrap items-center gap-2 bg-gray-100 p-1.5 rounded-xl border border-gray-200 w-fit max-w-full">
                   {[
                     { key: 'ALL', label: `All (${scans.length})` },
                     { key: 'REVIEW_REQUIRED', label: `Needs Review (${needsReviewScans.length})` },
@@ -1646,7 +1646,7 @@ export default function AdminOMRSuitePage() {
                       key={f.key}
                       type="button"
                       onClick={() => setDashboardQueueFilter(f.key)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 min-h-[34px] rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                         dashboardQueueFilter === f.key
                           ? 'bg-emerald-700 text-white shadow-2xs'
                           : 'text-gray-600 hover:text-gray-900'
@@ -3461,7 +3461,7 @@ export default function AdminOMRSuitePage() {
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1 bg-gray-100 p-1 rounded-xl border border-gray-200 w-fit">
+              <div className="flex flex-wrap items-center gap-2 bg-gray-100 p-1.5 rounded-xl border border-gray-200 w-fit max-w-full">
                 {[
                   { key: 'ALL', label: `All (${scans.length})` },
                   { key: 'REVIEW_REQUIRED', label: `Needs Review (${scans.filter((s) => s.processingStatus === 'REVIEW_REQUIRED').length})` },
@@ -3472,7 +3472,7 @@ export default function AdminOMRSuitePage() {
                     key={qf.key}
                     type="button"
                     onClick={() => setUploadQueueFilter(qf.key)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                    className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                       uploadQueueFilter === qf.key ? 'bg-emerald-700 text-white shadow-2xs' : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >

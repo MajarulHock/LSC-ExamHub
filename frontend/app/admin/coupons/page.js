@@ -527,14 +527,14 @@ export default function AdminCouponsPage() {
 
       {/* Filter & Search Toolbar */}
       <search className="block w-full min-w-0">
-        <Card className="p-4 border-gray-200 bg-white min-w-0">
+        <Card className="p-4 border-gray-200 bg-white min-w-0 overflow-hidden">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs min-w-0">
             <div className="lg:col-span-2 min-w-0">
               <label htmlFor="coupon-search-input" className="block font-semibold text-gray-700 mb-1">
                 Search Coupon Code or Course
               </label>
-              <div className="relative">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+              <div className="relative min-w-0">
+                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   id="coupon-search-input"
                   type="search"
@@ -544,7 +544,7 @@ export default function AdminCouponsPage() {
                   placeholder="Code (CPN-...), course name or note..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg bg-white text-xs"
+                  className="w-full max-w-full min-w-0 pl-9 pr-3 py-2 border border-gray-300 rounded-lg bg-white text-base md:text-xs"
                 />
               </div>
             </div>
@@ -557,7 +557,7 @@ export default function AdminCouponsPage() {
                 id="coupon-course-filter"
                 value={courseFilter}
                 onChange={(e) => setCourseFilter(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-xs"
+                className="w-full max-w-full min-w-0 px-3 py-2 border border-gray-300 rounded-lg bg-white text-base md:text-xs truncate"
               >
                 <option value="">All Courses</option>
                 {courses.map((c) => (
@@ -586,7 +586,7 @@ export default function AdminCouponsPage() {
                       setBranchFilter('');
                     }
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-xs"
+                  className="w-full max-w-full min-w-0 px-3 py-2 border border-gray-300 rounded-lg bg-white text-base md:text-xs truncate"
                 >
                   <option value="">All Scopes &amp; Branches</option>
                   <option value="GLOBAL">Global (Superuser Only)</option>
@@ -600,7 +600,7 @@ export default function AdminCouponsPage() {
               </div>
             )}
 
-            <div>
+            <div className="min-w-0">
               <label htmlFor="coupon-status-filter" className="block font-semibold text-gray-700 mb-1">
                 Status
               </label>
@@ -608,7 +608,7 @@ export default function AdminCouponsPage() {
                 id="coupon-status-filter"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-xs"
+                className="w-full max-w-full min-w-0 px-3 py-2 border border-gray-300 rounded-lg bg-white text-base md:text-xs truncate"
               >
                 <option value="">All Statuses</option>
                 <option value="ACTIVE">Active (Uses Left)</option>

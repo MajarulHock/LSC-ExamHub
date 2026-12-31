@@ -1185,7 +1185,7 @@ export default function RegisterPage() {
           {/* Tabs: New Registration vs Track Status */}
           {!registeredStudent && (
             <div className="flex justify-center mb-4 sm:mb-6 print:hidden">
-              <div className="inline-flex p-1 bg-gray-100/90 rounded-xl border border-gray-200 shadow-2xs">
+              <div className="grid grid-cols-2 sm:inline-flex gap-2 p-1.5 bg-gray-100/90 rounded-xl border border-gray-200 shadow-2xs w-full sm:w-auto">
                 <button
                   type="button"
                   id="tab-new-registration"
@@ -1193,7 +1193,7 @@ export default function RegisterPage() {
                     setActiveTab('register');
                     setTrackError('');
                   }}
-                  className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${
+                  className={`px-3 sm:px-4 py-2.5 min-h-[42px] text-xs font-bold rounded-lg transition-all text-center ${
                     activeTab === 'register'
                       ? 'bg-white text-emerald-800 shadow-xs'
                       : 'text-gray-600 hover:text-gray-900'
@@ -1208,14 +1208,14 @@ export default function RegisterPage() {
                     setActiveTab('track');
                     setTrackError('');
                   }}
-                  className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                  className={`px-3 sm:px-4 py-2.5 min-h-[42px] text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
                     activeTab === 'track'
                       ? 'bg-white text-emerald-800 shadow-xs'
                       : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
-                  <Search className="w-3.5 h-3.5" />
-                  Track Admission Status
+                  <Search className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span>Track Admission Status</span>
                 </button>
               </div>
             </div>
@@ -1246,9 +1246,9 @@ export default function RegisterPage() {
                         <span>Temporary Registration ID or 12-Digit Aadhaar Card Number</span>
                         <span className="text-red-500">*</span>
                       </label>
-                      <div className="flex flex-col sm:flex-row gap-2">
+                      <div className="flex flex-col sm:flex-row gap-3">
                         <div className="relative flex-1">
-                          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+                          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                           <input
                             id="track-identifier-input"
                             type="text"
@@ -1256,14 +1256,14 @@ export default function RegisterPage() {
                             value={trackIdentifier}
                             onChange={(e) => setTrackIdentifier(e.target.value)}
                             placeholder="e.g. 123456789012 or SUB-TEMP-2026-000001"
-                            className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent font-medium"
+                            className="w-full pl-9 pr-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent font-medium"
                           />
                         </div>
                         <Button
                           id="btn-track-submit"
                           type="submit"
                           disabled={trackLoading}
-                          className="sm:w-auto"
+                          className="w-full sm:w-auto"
                         >
                           {trackLoading ? 'Searching...' : 'Track Admission'}
                         </Button>
@@ -1613,7 +1613,7 @@ export default function RegisterPage() {
                         required
                         value={String(formData.branchId || '')}
                         onChange={(e) => setFormData({ ...formData, branchId: e.target.value })}
-                        className="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                        className="w-full px-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
                       >
                         <option value="">Select Center Branch...</option>
                         {branches.map((b) => (
@@ -1638,7 +1638,7 @@ export default function RegisterPage() {
                         required
                         value={formData.classLevel}
                         onChange={(e) => setFormData({ ...formData, classLevel: e.target.value })}
-                        className="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition font-semibold text-emerald-900"
+                        className="w-full px-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition font-semibold text-emerald-900"
                       >
                         {branchClasses.length > 0 ? (
                           branchClasses.map((clsName) => (
@@ -1672,7 +1672,7 @@ export default function RegisterPage() {
                         required
                         value={formData.courseId}
                         onChange={(e) => handleCourseChange(e.target.value)}
-                        className="w-full px-3 py-2.5 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition font-medium"
+                        className="w-full px-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition font-medium"
                       >
                         {applicableCourses.length > 0 ? (
                           applicableCourses.map((c) => (
@@ -1718,7 +1718,7 @@ export default function RegisterPage() {
                         id="reg-batch-select"
                         value={formData.batchId}
                         onChange={(e) => setFormData({ ...formData, batchId: e.target.value })}
-                        className="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                        className="w-full px-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
                       >
                         {selectedCourseObj?.batches?.length > 0 ? (
                           selectedCourseObj.batches.map((b) => (
@@ -2254,23 +2254,23 @@ export default function RegisterPage() {
                 )}
 
                 {/* Wizard Navigation Buttons */}
-                <div className="flex items-center justify-between pt-5 border-t border-gray-100">
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-5 border-t border-gray-100">
                   {step > 1 ? (
-                    <Button type="button" variant="outline" size="sm" onClick={handleBack}>
+                    <Button type="button" variant="outline" size="md" onClick={handleBack} className="w-full sm:w-auto">
                       <ArrowLeft className="w-4 h-4 mr-1" />
                       Previous Section
                     </Button>
                   ) : (
-                    <div></div>
+                    <div className="hidden sm:block"></div>
                   )}
 
                   {step < 3 ? (
-                    <Button type="button" size="sm" onClick={handleNext}>
+                    <Button type="button" size="md" onClick={handleNext} className="w-full sm:w-auto">
                       Continue to Next Section
                       <ArrowRight className="w-4 h-4 ml-1" />
                     </Button>
                   ) : (
-                    <Button type="submit" size="sm" loading={loading}>
+                    <Button type="submit" size="md" loading={loading} className="w-full sm:w-auto">
                       Complete Admission Registration
                       <CheckCircle className="w-4 h-4 ml-1.5" />
                     </Button>

@@ -114,54 +114,54 @@ export default function PublicNavbar() {
 
       {/* Mobile & Tablet Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-white border-b border-gray-200 px-4 pt-2 pb-6 space-y-3 max-h-[calc(100dvh-4.25rem)] overflow-y-auto">
+        <div className="lg:hidden bg-white border-b border-gray-200 px-4 pt-3 pb-6 space-y-2 max-h-[calc(100dvh-4.25rem)] overflow-y-auto">
           {showLinks && (
             <>
               <Link
                 href="/"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block py-2 text-base font-medium text-gray-700 hover:text-emerald-700"
+                className="block py-2.5 text-base font-medium text-gray-700 hover:text-emerald-700"
               >
                 Home
               </Link>
               <Link
                 href="/courses"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block py-2 text-base font-medium text-gray-700 hover:text-emerald-700"
+                className="block py-2.5 text-base font-medium text-gray-700 hover:text-emerald-700"
               >
                 Courses
               </Link>
               <Link
                 href="/pricing"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block py-2 text-base font-medium text-gray-700 hover:text-emerald-700"
+                className="block py-2.5 text-base font-medium text-gray-700 hover:text-emerald-700"
               >
                 Subscription Plans
               </Link>
               <Link
                 href="/about"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block py-2 text-base font-medium text-gray-700 hover:text-emerald-700"
+                className="block py-2.5 text-base font-medium text-gray-700 hover:text-emerald-700"
               >
                 About
               </Link>
               <Link
                 href="/contact"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block py-2 text-base font-medium text-gray-700 hover:text-emerald-700"
+                className="block py-2.5 text-base font-medium text-gray-700 hover:text-emerald-700"
               >
                 Contact
               </Link>
             </>
           )}
           {showButtons && (
-            <div className="pt-4 flex flex-col gap-2">
-              <Link href={signinLink} onClick={() => setMobileMenuOpen(false)}>
+            <div className="pt-4 flex flex-col gap-3">
+              <Link href={signinLink} onClick={() => setMobileMenuOpen(false)} className="block">
                 <Button variant="outline" className="w-full">
                   {signinText}
                 </Button>
               </Link>
-              <Link href={registerLink} onClick={() => setMobileMenuOpen(false)}>
+              <Link href={registerLink} onClick={() => setMobileMenuOpen(false)} className="block">
                 <Button variant="primary" className="w-full">
                   {registerText}
                 </Button>
