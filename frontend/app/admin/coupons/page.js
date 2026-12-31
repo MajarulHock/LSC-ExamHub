@@ -361,7 +361,7 @@ export default function AdminCouponsPage() {
   const previewFinal = Math.max(0, Math.round((previewBasePrice - previewDiscount) * 100) / 100);
 
   return (
-    <div className="space-y-6 min-w-0 w-full">
+    <div className="space-y-6 min-w-0 w-full overflow-x-hidden">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
         <div>
@@ -442,7 +442,7 @@ export default function AdminCouponsPage() {
       </div>
 
       {/* Per-Course Coupon Overview */}
-      <Card className="p-0 border-gray-200 bg-white overflow-hidden min-w-0">
+      <Card className="!p-0 border-gray-200 bg-white overflow-hidden min-w-0">
         <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2 bg-gray-50/70">
           <div>
             <h2 id={summaryHeadingId} className="text-sm font-bold text-gray-900 flex items-center gap-2">
@@ -634,7 +634,7 @@ export default function AdminCouponsPage() {
       />
 
       {/* Coupons Directory Table */}
-      <Card className="p-0 border-gray-200 bg-white overflow-hidden min-w-0">
+      <Card className="!p-0 border-gray-200 bg-white overflow-hidden min-w-0">
         <div className="px-4 sm:px-5 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2 bg-gray-50/70">
           <h2 id={listHeadingId} className="text-sm font-bold text-gray-900">
             Active &amp; Archived Course Coupons ({coupons.length})

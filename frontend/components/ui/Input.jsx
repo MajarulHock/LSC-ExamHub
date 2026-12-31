@@ -21,13 +21,13 @@ export default function Input({
   ...props
 }) {
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0">
       {label && (
         <label htmlFor={id || name} className="block text-sm font-medium text-gray-700 mb-1.5">
           {label} {required && <span className="text-red-500">*</span>}
         </label>
       )}
-      <div className="relative rounded-lg shadow-sm">
+      <div className="relative rounded-lg shadow-sm w-full min-w-0 overflow-hidden">
         {Icon && (
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
             <Icon className="h-5 w-5" />
@@ -42,7 +42,9 @@ export default function Input({
           placeholder={placeholder}
           disabled={disabled}
           required={required}
-          className={`block w-full rounded-lg border text-base md:text-sm min-h-[44px] md:min-h-[40px] transition-colors py-2.5 ${
+          className={`block w-full max-w-full min-w-0 box-border ${
+            type === 'date' || type === 'time' || type === 'datetime-local' ? 'appearance-none' : ''
+          } rounded-lg border text-base md:text-sm min-h-[44px] md:min-h-[40px] transition-colors py-2.5 ${
             Icon ? 'pl-10' : 'pl-3.5'
           } pr-3.5 ${
             error

@@ -1304,7 +1304,7 @@ export default function RegisterPage() {
             />
           ) : activeTab === 'register' ? (
             /* Multi-Step 3-Section Stepper Wizard */
-            <Card key={formResetKey} className="border-gray-200 p-4 sm:p-8 bg-white shadow-subtle rounded-2xl">
+            <Card key={formResetKey} className="border-gray-200 p-4 sm:p-8 bg-white shadow-subtle rounded-2xl overflow-hidden w-full min-w-0">
               {/* Stepper Navigation (Responsive Horizontal 3-Column Stepper) */}
               <div className="grid grid-cols-3 gap-1.5 sm:gap-4 mb-6 sm:mb-8 pb-4 sm:pb-5 border-b border-gray-100">
                 {[
@@ -1455,7 +1455,7 @@ export default function RegisterPage() {
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       />
 
-                      <div className="space-y-1">
+                      <div className="space-y-1 min-w-0">
                         <Input
                           id="reg-mobile"
                           label="Mobile Number (Must be 10 Digits)"
@@ -1473,7 +1473,7 @@ export default function RegisterPage() {
                     </div>
 
                     {/* Aadhaar Number (12 Digits) */}
-                    <div className="space-y-1">
+                    <div className="space-y-1 min-w-0">
                       <Input
                         id="reg-aadhaar"
                         label="Aadhaar No (Must be 12 Digits)"
@@ -1537,45 +1537,50 @@ export default function RegisterPage() {
                       </div>
 
                       {/* Identity Document & Photo Upload */}
-                      <div className="p-3.5 bg-emerald-50/50 rounded-xl border border-emerald-200 space-y-3">
-                        <div className="flex items-center justify-between gap-2">
+                      <div className="p-3.5 bg-emerald-50/50 rounded-xl border border-emerald-200 space-y-3 min-w-0 overflow-hidden">
+                        <div className="flex items-center justify-between gap-2 min-w-0">
                           <span className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                            <Upload className="w-3.5 h-3.5 text-emerald-700" />
-                            Identity / Admission Document & Student Photo
+                            <Upload className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />
+                            <span>Identity / Admission Document &amp; Student Photo</span>
                           </span>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                          <div className="min-w-0">
                             <label htmlFor="reg-doc-file" className="block text-xs font-semibold text-gray-700 mb-1">
                               Aadhaar Card <span className="text-red-500">*</span>
                             </label>
-                            <input
-                              id="reg-doc-file"
-                              type="file"
-                              required
-                              accept="image/*,.pdf"
-                              onChange={(e) => handleSelectCompressedFile(e, 'documentFile')}
-                              className="block w-full text-xs text-gray-500 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-gray-200 rounded-lg bg-white"
-                            />
+                            <div className="border border-gray-300 rounded-lg bg-white p-1.5 w-full max-w-full min-w-0 overflow-hidden shadow-2xs">
+                              <input
+                                id="reg-doc-file"
+                                type="file"
+                                required
+                                accept="image/*,.pdf"
+                                onChange={(e) => handleSelectCompressedFile(e, 'documentFile')}
+                                className="block w-full max-w-full min-w-0 text-xs text-gray-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+                              />
+                            </div>
                             {documentMeta && (
-                              <p className="text-[11px] text-emerald-800 font-semibold mt-1">
+                              <p className="text-[11px] text-emerald-800 font-semibold mt-1 break-words">
                                 ✓ {documentFile?.name} ({formatBytesCompact(documentMeta.finalSize)}
                                 {documentMeta.wasCompressed ? ` compressed from ${formatBytesCompact(documentMeta.originalSize)}` : ''})
                               </p>
                             )}
                           </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          <div className="min-w-0">
+                            <label htmlFor="reg-photo-file" className="block text-xs font-semibold text-gray-700 mb-1">
                               Student Photograph (Optional)
                             </label>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={(e) => handleSelectCompressedFile(e, 'profileImage')}
-                              className="block w-full text-xs text-gray-500 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-gray-200 rounded-lg bg-white"
-                            />
+                            <div className="border border-gray-300 rounded-lg bg-white p-1.5 w-full max-w-full min-w-0 overflow-hidden shadow-2xs">
+                              <input
+                                id="reg-photo-file"
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleSelectCompressedFile(e, 'profileImage')}
+                                className="block w-full max-w-full min-w-0 text-xs text-gray-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+                              />
+                            </div>
                             {profileImageMeta && (
-                              <p className="text-[11px] text-emerald-800 font-semibold mt-1">
+                              <p className="text-[11px] text-emerald-800 font-semibold mt-1 break-words">
                                 ✓ {profileImageFile?.name} ({formatBytesCompact(profileImageMeta.finalSize)}
                                 {profileImageMeta.wasCompressed ? ` compressed from ${formatBytesCompact(profileImageMeta.originalSize)}` : ''})
                               </p>
@@ -1687,16 +1692,16 @@ export default function RegisterPage() {
 
                       {/* Course summary badge */}
                       {selectedCourseObj && (
-                        <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100 text-xs text-emerald-900 flex items-center justify-between gap-2 mt-2">
-                          <div>
-                            <span className="font-bold block text-emerald-950">
+                        <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100 text-xs text-emerald-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mt-2 min-w-0">
+                          <div className="min-w-0 flex-1">
+                            <span className="font-bold block text-emerald-950 break-words">
                               {selectedCourseObj.name}
                             </span>
-                            <span className="text-[11px] text-emerald-700">
+                            <span className="text-[11px] text-emerald-700 block mt-0.5">
                               Duration: {selectedCourseObj.duration || 'Full Session'} • Applicable Class: {selectedCourseObj.classLevel || formData.classLevel}
                             </span>
                           </div>
-                          <div className="bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200 shadow-2xs">
+                          <div className="bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200 shadow-2xs self-start sm:self-center flex-shrink-0">
                             <PriceDisplay
                               item={selectedCourseObj}
                               size="xs"
@@ -2039,10 +2044,10 @@ export default function RegisterPage() {
                           : `${selectedCourseObj?.code || 'Course'} + ${selectedPlanObj?.name || 'Plan'}`;
 
                       return (
-                      <div className="p-4 bg-white rounded-xl border border-gray-200 space-y-4 shadow-2xs">
+                      <div className="p-4 bg-white rounded-xl border border-gray-200 space-y-4 shadow-2xs min-w-0 overflow-hidden">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
-                            <QrCode className="w-4 h-4 text-emerald-700" />
+                            <QrCode className="w-4 h-4 text-emerald-700 flex-shrink-0" />
                             <span>Official Institute Payment Gateway Details</span>
                           </span>
                           <span className="text-xs font-extrabold text-emerald-800">
@@ -2051,7 +2056,7 @@ export default function RegisterPage() {
                         </div>
 
                         {(isDynamicQr || isStaticQr) && (
-                          <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 flex flex-col sm:flex-row items-center gap-4">
+                          <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 flex flex-col sm:flex-row items-center gap-4 min-w-0 overflow-hidden">
                             <div className="w-40 h-40 sm:w-44 sm:h-44 p-2 bg-white border-2 border-dashed border-emerald-300 rounded-xl flex items-center justify-center flex-shrink-0 shadow-xs">
                               {isDynamicQr ? (
                                 <UpiQrCode
@@ -2070,7 +2075,7 @@ export default function RegisterPage() {
                               )}
                             </div>
 
-                            <div className="flex-1 space-y-2 text-center sm:text-left">
+                            <div className="flex-1 min-w-0 w-full space-y-2 text-center sm:text-left">
                               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                                 <Badge variant="success" size="sm">
                                   {isDynamicQr ? 'Dynamic UPI QR Active' : 'Static QR Active'}
@@ -2081,7 +2086,7 @@ export default function RegisterPage() {
                               </div>
                               <p className="text-xs font-bold text-gray-900">
                                 {isDynamicQr
-                                  ? 'Scan with Google Pay, PhonePe, Paytm or any UPI app — amount fills automatically'
+                                  ? 'Scan or select your UPI app below — amount fills automatically'
                                   : 'Scan QR Code with any UPI app to pay'}
                               </p>
                               <p className="text-[11px] text-gray-600">
@@ -2095,14 +2100,14 @@ export default function RegisterPage() {
                                     } is embedded inside this QR.`
                                   : `Please enter exact payable amount ₹${feeCalculation.finalPayable} after scanning.`}
                               </p>
-                              {isDynamicQr && paymentSettings.payment_upi_id && (
-                                <div className="pt-1 flex flex-col items-center sm:items-start">
+                              {paymentSettings.payment_upi_id && (
+                                <div className="pt-1 flex flex-col items-center sm:items-start w-full min-w-0">
                                   <UpiPayButton
                                     upiId={paymentSettings.payment_upi_id}
                                     payeeName={paymentSettings.payment_account_name}
                                     amount={feeCalculation.finalPayable}
                                     note={paymentNote}
-                                    label={`Pay ₹${feeCalculation.finalPayable} in UPI App`}
+                                    label={`Select UPI App & Pay ₹${feeCalculation.finalPayable}`}
                                   />
                                 </div>
                               )}
@@ -2110,20 +2115,32 @@ export default function RegisterPage() {
                           </div>
                         )}
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        {!(isDynamicQr || isStaticQr) && paymentSettings.payment_upi_id && (
+                          <div className="w-full min-w-0">
+                            <UpiPayButton
+                              upiId={paymentSettings.payment_upi_id}
+                              payeeName={paymentSettings.payment_account_name}
+                              amount={feeCalculation.finalPayable}
+                              note={paymentNote}
+                              label={`Select UPI App & Pay ₹${feeCalculation.finalPayable}`}
+                            />
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs min-w-0">
                           {/* UPI Payment */}
-                          <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
+                          <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1 min-w-0 overflow-hidden">
                             <span className="text-[10px] text-gray-500 font-bold uppercase block">
                               Institute UPI ID
                             </span>
-                            <div className="flex items-center justify-between">
-                              <span className="font-mono font-bold text-gray-900">
+                            <div className="flex items-center justify-between gap-2 min-w-0">
+                              <span className="font-mono font-bold text-gray-900 break-all min-w-0">
                                 {paymentSettings.payment_upi_id}
                               </span>
                               <button
                                 type="button"
                                 onClick={copyUpiId}
-                                className="text-emerald-700 hover:text-emerald-900 p-1"
+                                className="text-emerald-700 hover:text-emerald-900 p-1.5 flex-shrink-0"
                                 title="Copy UPI ID"
                               >
                                 {copiedUpi ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -2133,24 +2150,24 @@ export default function RegisterPage() {
                           </div>
 
                           {/* Bank Transfer */}
-                          <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
-                            <div className="flex items-center justify-between">
+                          <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1 min-w-0 overflow-hidden">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="text-[10px] text-gray-500 font-bold uppercase block">
                                 Bank Transfer (NEFT/IMPS)
                               </span>
                               <button
                                 type="button"
                                 onClick={() => setShowBankDetails(!showBankDetails)}
-                                className="text-[10px] text-emerald-700 font-semibold underline"
+                                className="text-[10px] text-emerald-700 font-semibold underline flex-shrink-0"
                               >
                                 {showBankDetails ? 'Hide Details' : 'View Account'}
                               </button>
                             </div>
-                            <span className="font-medium text-gray-800 block">
+                            <span className="font-medium text-gray-800 block break-words">
                               {paymentSettings.payment_account_name} ({paymentSettings.payment_bank_name})
                             </span>
                             {showBankDetails && (
-                              <div className="text-[10px] font-mono text-gray-700 pt-1 space-y-0.5 border-t border-gray-200">
+                              <div className="text-[10px] font-mono text-gray-700 pt-1 space-y-0.5 border-t border-gray-200 break-all">
                                 <p>A/C: {paymentSettings.payment_account_number}</p>
                                 <p>IFSC: {paymentSettings.payment_ifsc_code}</p>
                                 <p>Branch: {paymentSettings.payment_branch}</p>
@@ -2160,7 +2177,7 @@ export default function RegisterPage() {
                         </div>
 
                         {/* Transaction ID and Proof Upload */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 min-w-0">
                           <Input
                             id="reg-transaction-id"
                             label="Transaction ID / UTR Reference Number"
@@ -2171,25 +2188,27 @@ export default function RegisterPage() {
                             helperText="Enter 12-digit UPI reference or bank transaction ID."
                           />
 
-                          <div>
-                            <label htmlFor="reg-payment-proof" className="block text-xs font-semibold text-gray-700 mb-1">
+                          <div className="min-w-0">
+                            <label htmlFor="reg-payment-proof" className="block text-sm font-medium text-gray-700 mb-1.5">
                               Payment Receipt / Screenshot Image <span className="text-red-500">*</span>
                             </label>
-                            <input
-                              id="reg-payment-proof"
-                              type="file"
-                              accept="image/*"
-                              required={feeCalculation.finalPayable > 0}
-                              onChange={(e) => handleSelectCompressedFile(e, 'paymentProof')}
-                              className="block w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
-                            />
+                            <div className="border border-gray-300 rounded-lg bg-white p-1.5 min-h-[44px] md:min-h-[40px] flex items-center w-full max-w-full min-w-0 overflow-hidden shadow-sm">
+                              <input
+                                id="reg-payment-proof"
+                                type="file"
+                                accept="image/*"
+                                required={feeCalculation.finalPayable > 0}
+                                onChange={(e) => handleSelectCompressedFile(e, 'paymentProof')}
+                                className="block w-full max-w-full min-w-0 text-xs text-gray-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+                              />
+                            </div>
                             {proofMeta ? (
-                              <p className="text-[10px] text-emerald-800 font-semibold mt-1">
+                              <p className="text-[11px] text-emerald-800 font-semibold mt-1 break-words">
                                 ✓ {proofFile?.name} ({formatBytesCompact(proofMeta.finalSize)}
                                 {proofMeta.wasCompressed ? ` compressed from ${formatBytesCompact(proofMeta.originalSize)}` : ''})
                               </p>
                             ) : (
-                              <p className="text-[10px] text-gray-500 mt-1">Upload a payment screenshot image (JPG, PNG, WebP).</p>
+                              <p className="text-xs text-gray-500 mt-1">Upload a payment screenshot image (JPG, PNG, WebP).</p>
                             )}
                           </div>
                         </div>
@@ -2198,41 +2217,41 @@ export default function RegisterPage() {
                     })()}
 
                     {/* Summary & Terms Checkbox */}
-                    <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 text-xs space-y-2">
-                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
-                        <span className="text-gray-500">Applicant:</span>
-                        <span className="font-bold text-gray-900">{formData.fullName}</span>
+                    <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 text-xs space-y-2 min-w-0 overflow-hidden">
+                      <div className="flex items-start justify-between gap-3 border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500 flex-shrink-0">Applicant:</span>
+                        <span className="font-bold text-gray-900 text-right break-words min-w-0">{formData.fullName}</span>
                       </div>
-                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
-                        <span className="text-gray-500">Father's Name / Mother's Name:</span>
-                        <span className="font-bold text-gray-900">
+                      <div className="flex items-start justify-between gap-3 border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500 flex-shrink-0">Father's Name / Mother's Name:</span>
+                        <span className="font-bold text-gray-900 text-right break-words min-w-0">
                           {formData.fatherName} / {formData.motherName}
                         </span>
                       </div>
-                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
-                        <span className="text-gray-500">Mobile / Aadhaar:</span>
-                        <span className="font-bold text-gray-900">
+                      <div className="flex items-start justify-between gap-3 border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500 flex-shrink-0">Mobile / Aadhaar:</span>
+                        <span className="font-bold text-gray-900 text-right break-all min-w-0">
                           {formData.mobile} / {formData.aadhaarNo}
                         </span>
                       </div>
-                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
-                        <span className="text-gray-500">Preferred Branch:</span>
-                        <span className="font-bold text-emerald-800">
+                      <div className="flex items-start justify-between gap-3 border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500 flex-shrink-0">Preferred Branch:</span>
+                        <span className="font-bold text-emerald-800 text-right break-words min-w-0">
                           {selectedBranchObj?.name || 'Selected Center Branch'}
                         </span>
                       </div>
-                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
-                        <span className="text-gray-500">Enrolled Class:</span>
-                        <span className="font-bold text-emerald-800">{formData.classLevel}</span>
+                      <div className="flex items-start justify-between gap-3 border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500 flex-shrink-0">Enrolled Class:</span>
+                        <span className="font-bold text-emerald-800 text-right break-words min-w-0">{formData.classLevel}</span>
                       </div>
-                      <div className="flex justify-between border-b border-gray-200 pb-1.5">
-                        <span className="text-gray-500">Selected Program:</span>
-                        <span className="font-bold text-emerald-800">
+                      <div className="flex items-start justify-between gap-3 border-b border-gray-200 pb-1.5">
+                        <span className="text-gray-500 flex-shrink-0">Selected Program:</span>
+                        <span className="font-bold text-emerald-800 text-right break-words min-w-0">
                           {selectedCourseObj?.name || 'Selected Program'}
                         </span>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Final Fee to Pay:</span>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-gray-500 flex-shrink-0">Final Fee to Pay:</span>
                         <span className="font-extrabold text-emerald-800">₹{feeCalculation.finalPayable}</span>
                       </div>
                     </div>
