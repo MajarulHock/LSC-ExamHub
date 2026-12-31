@@ -6,10 +6,12 @@
 
 import React, { useState, useEffect } from 'react';
 import api from '../../../lib/api';
+import notify from '../../../lib/notify';
 import Card from '../../../components/ui/Card';
 import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
-import { Bell, CheckCheck, Clock } from 'lucide-react';
+import { ResultListSkeleton } from '../../../components/ui/Skeleton';
+import { Bell, CheckCheck } from 'lucide-react';
 
 export default function StudentNotificationsPage() {
   const [notifications, setNotifications] = useState([]);
@@ -35,26 +37,42 @@ export default function StudentNotificationsPage() {
   }, []);
 
   const handleMarkAllRead = async () => {
+    const prevNotifications = notifications;
+    const prevUnread = unreadCount;
+    // Optimistic update (0ms feedback)
+    setNotifications((curr) => curr.map((item) => ({ ...item, isRead: true })));
+    setUnreadCount(0);
     try {
       await api.post('/notifications/read-all');
-      loadNotifications();
-    } catch (e) {
-      // ignore
+      notify.success('All notifications marked as read.');
+    } catch (err) {
+      // Rollback on server rejection
+      setNotifications(prevNotifications);
+      setUnreadCount(prevUnread);
+      notify.error(err?.message || 'Unable to mark notifications read. Changes reverted.');
     }
   };
 
   const handleMarkRead = async (id) => {
+    const prevNotifications = notifications;
+    const prevUnread = unreadCount;
+    // Optimistic update
+    setNotifications((curr) => curr.map((item) => (item.id === id ? { ...item, isRead: true } : item)));
+    setUnreadCount((c) => Math.max(0, c - 1));
     try {
       await api.post(`/notifications/${id}/read`);
-      loadNotifications();
-    } catch (e) {
-      // ignore
+      notify.success('Notification marked as read.');
+    } catch (err) {
+      // Rollback on server rejection
+      setNotifications(prevNotifications);
+      setUnreadCount(prevUnread);
+      notify.error(err?.message || 'Could not update notification status. Reverted.');
     }
   };
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Notification Center</h1>
           <p className="text-xs text-gray-500 mt-0.5">
@@ -70,7 +88,9 @@ export default function StudentNotificationsPage() {
         )}
       </div>
 
-      {notifications.length === 0 ? (
+      {loading ? (
+        <ResultListSkeleton count={4} />
+      ) : notifications.length === 0 ? (
         <Card className="text-center py-12 bg-white">
           <Bell className="w-10 h-10 text-gray-300 mx-auto mb-2" />
           <p className="text-sm font-semibold text-gray-800">You&apos;re All Caught Up</p>

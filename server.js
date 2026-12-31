@@ -78,6 +78,25 @@ const nextHandler = nextApp.getRequestHandler();
     serverApp.set('trust proxy', 1);
     serverApp.disable('x-powered-by');
 
+    // Direct Express static fast-paths FIRST (immutable hashed assets & icons bypass middleware/Next router)
+    serverApp.use(
+      '/_next/static',
+      express.static(path.join(__dirname, 'frontend', '.next', 'static'), {
+        maxAge: '365d',
+        immutable: true,
+        etag: true,
+        lastModified: true,
+      })
+    );
+    serverApp.use(
+      '/logo',
+      express.static(path.join(__dirname, 'frontend', 'public', 'logo'), {
+        maxAge: '7d',
+        etag: true,
+        lastModified: true,
+      })
+    );
+
     // Enforce global security headers and block sensitive dotfiles/server source paths
     serverApp.use(applySecurityHeaders);
 
@@ -94,6 +113,20 @@ const nextHandler = nextApp.getRequestHandler();
         req.path.startsWith('/uploads/')
       ) {
         return apiApp(req, res, nextFn);
+      }
+      return nextFn();
+    });
+
+    // CDN & Browser Asset Caching Headers (preserves bfcache while caching immutable assets)
+    serverApp.use((req, res, nextFn) => {
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        if (req.path.startsWith('/_next/static/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (req.path === '/service-worker.js') {
+          res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        } else if (req.path.startsWith('/logo/') || req.path === '/manifest.json') {
+          res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+        }
       }
       return nextFn();
     });

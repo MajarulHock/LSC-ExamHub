@@ -494,6 +494,7 @@ model Payment {
 
   @@index([status, createdAt])
   @@index([branchId, status])
+  @@index([branchId, status, createdAt])
   @@index([transactionId, status])
   @@index([studentId, status])
   @@map("payments")
@@ -550,6 +551,8 @@ model Question {
   studentAnswers StudentAnswer[]
 
   @@index([status, classLevel, difficulty])
+  @@index([courseId, status])
+  @@index([topic, status])
   @@index([examOnly, status])
   @@index([createdAt])
   @@map("questions")
@@ -639,6 +642,8 @@ model Exam {
   controllerAssignments ExamControllerAssignment[]
 
   @@index([status, scope, branchId])
+  @@index([courseId, status])
+  @@index([startAt, endAt])
   @@index([createdAt])
   @@map("exams")
 }
@@ -735,6 +740,7 @@ model ExamAttempt {
   retakeRequests   RetakeRequest[]
 
   @@index([examId, studentId, status])
+  @@index([studentId, status, submittedAt])
   @@map("exam_attempts")
 }
 
@@ -824,6 +830,7 @@ model Result {
   updatedAt        DateTime       @updatedAt
 
   @@index([studentId, isPublished])
+  @@index([examId, finalScore])
   @@index([resultStatus, createdAt])
   @@map("results")
 }

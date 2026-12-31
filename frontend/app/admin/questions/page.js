@@ -7,9 +7,11 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import notify from '../../../lib/notify';
 import api from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
+import useDebounce from '../../../lib/useDebounce';
 import Card from '../../../components/ui/Card';
 import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
@@ -20,11 +22,18 @@ import ConfirmModal from '../../../components/ui/ConfirmModal';
 import DeleteConfirmModal from '../../../components/ui/DeleteConfirmModal';
 import BulkActionBar from '../../../components/ui/BulkActionBar';
 import { toggleIdInList, toggleAllInList, executeBulkDelete } from '../../../lib/bulkDelete';
-import QuestionRichEditor from '../../../components/ui/QuestionRichEditor';
 import FormattedQuestionText from '../../../components/ui/FormattedQuestionText';
 import TopicSubjectDropdown from '../../../components/ui/TopicSubjectDropdown';
-import BulkUploadPanel from '../../../components/ui/BulkUploadPanel';
 import { autoArrangeQuestions } from '../../../lib/bookAutoArranger';
+
+const QuestionRichEditor = dynamic(() => import('../../../components/ui/QuestionRichEditor'), {
+  ssr: false,
+  loading: () => <div className="h-36 w-full rounded-xl bg-gray-100 animate-pulse border border-gray-200" />,
+});
+const BulkUploadPanel = dynamic(() => import('../../../components/ui/BulkUploadPanel'), {
+  ssr: false,
+  loading: () => <div className="h-44 w-full rounded-xl bg-gray-100 animate-pulse border border-gray-200" />,
+});
 import {
   HelpCircle,
   Plus,
@@ -447,13 +456,14 @@ export default function AdminQuestionsPage() {
   };
 
   const pendingRequestsCount = deletionRequests.filter(r => r.status === 'PENDING').length;
+  const debouncedSearchTerm = useDebounce(searchTerm, 250);
 
   const filteredQuestions = questions.filter((q) => {
     if (activeTab !== 'ALL' && q.questionType !== activeTab) return false;
     if (classFilter !== 'ALL' && q.classLevel !== classFilter) return false;
     if (courseFilter !== 'ALL' && String(q.courseId) !== String(courseFilter)) return false;
     if (topicFilter !== 'ALL' && q.topic !== topicFilter) return false;
-    if (searchTerm && !q.questionText.toLowerCase().includes(searchTerm.toLowerCase()) && !q.topic?.toLowerCase().includes(searchTerm.toLowerCase())) return false;
+    if (debouncedSearchTerm && !q.questionText.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) && !q.topic?.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) return false;
     return true;
   });
 

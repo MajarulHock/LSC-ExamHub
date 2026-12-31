@@ -17,12 +17,27 @@ import {
   Clock,
   Award,
   ChevronDown,
+  Download,
+  Monitor,
+  Smartphone,
+  Share,
 } from 'lucide-react';
 import api from '../../lib/api';
 import { useSiteConfig } from '../../context/SiteConfigContext';
+import { usePwaInstall } from '../providers/PwaInstallProvider';
+import Modal from '../ui/Modal';
 
 export default function PublicFooter() {
   const { config } = useSiteConfig();
+  const {
+    canNativePrompt,
+    isInstalled,
+    platform,
+    installModalOpen,
+    setInstallModalOpen,
+    triggerInstall,
+  } = usePwaInstall();
+  const [guideTab, setGuideTab] = useState(platform || 'desktop');
 
   const [branchTab, setBranchTab] = useState('APPLY'); // 'APPLY' | 'TRACK'
   const [reqForm, setReqForm] = useState({
@@ -226,32 +241,32 @@ export default function PublicFooter() {
               >
                 <ul className="space-y-2.5 text-sm">
                   <li>
-                    <Link href="/courses" className="hover:text-emerald-400 transition-colors inline-block py-0.5">
+                    <Link href="/courses" prefetch={false} className="hover:text-emerald-400 transition-colors inline-block py-0.5">
                       All Courses &amp; Batches
                     </Link>
                   </li>
                   <li>
-                    <Link href="/pricing" className="hover:text-emerald-400 transition-colors inline-block py-0.5">
+                    <Link href="/pricing" prefetch={false} className="hover:text-emerald-400 transition-colors inline-block py-0.5">
                       Subscription Plans
                     </Link>
                   </li>
                   <li>
-                    <Link href="/login" className="hover:text-emerald-400 transition-colors inline-block py-0.5">
+                    <Link href="/login" prefetch={false} className="hover:text-emerald-400 transition-colors inline-block py-0.5">
                       Student Examination Portal
                     </Link>
                   </li>
                   <li>
-                    <Link href="/register" className="hover:text-emerald-400 transition-colors inline-block py-0.5">
+                    <Link href="/register" prefetch={false} className="hover:text-emerald-400 transition-colors inline-block py-0.5">
                       Online Registration
                     </Link>
                   </li>
                   <li>
-                    <Link href="/about" className="hover:text-emerald-400 transition-colors inline-block py-0.5">
+                    <Link href="/about" prefetch={false} className="hover:text-emerald-400 transition-colors inline-block py-0.5">
                       About Us
                     </Link>
                   </li>
                   <li>
-                    <Link href="/contact" className="hover:text-emerald-400 transition-colors inline-block py-0.5">
+                    <Link href="/contact" prefetch={false} className="hover:text-emerald-400 transition-colors inline-block py-0.5">
                       Contact &amp; Support
                     </Link>
                   </li>
@@ -676,29 +691,170 @@ export default function PublicFooter() {
           </div>
         </div>
 
+        {/* Cross-Platform Web App Download / Install Bar (Computer, Tablet, iOS & Android) */}
+        <div className="mt-6 md:mt-8 rounded-2xl bg-gradient-to-r from-emerald-950/90 via-gray-900 to-gray-900 border border-emerald-700/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center flex-shrink-0">
+              <Download className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-sm font-bold text-white tracking-tight">
+                Download {config.system_name || 'LSC ExamHub'} Web App
+              </h4>
+              <p className="text-xs text-gray-300 mt-0.5 leading-relaxed">
+                Install for fast app-like access on Windows/Mac computers, Android phones &amp; tablets, and iPhone / iPad (iOS).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              data-testid="footer-install-app-btn"
+              onClick={() => {
+                setGuideTab(platform || 'desktop');
+                triggerInstall();
+              }}
+              className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+            >
+              <Download className="w-4 h-4 flex-shrink-0" />
+              <span>
+                {isInstalled
+                  ? 'App Installed (Open Guide)'
+                  : canNativePrompt
+                  ? 'Install Web App Now'
+                  : 'Download Web App'}
+              </span>
+            </button>
+          </div>
+        </div>
+
         {/* Bottom copyright & legal links */}
         {showCopyright && (
-          <div className="mt-8 md:mt-12 pt-6 border-t border-gray-800 text-xs text-gray-500 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="mt-8 md:mt-10 pt-6 border-t border-gray-800 text-xs text-gray-500 flex flex-col sm:flex-row items-center justify-between gap-3">
             <p className="text-center sm:text-left">
               {config.footer_copyright || `© ${new Date().getFullYear()} Learn Study Center (LSC ExamHub). All rights reserved.`}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4">
-              <Link href="/about" className="hover:text-emerald-400 transition-colors">
+              <Link href="/about" prefetch={false} className="hover:text-emerald-400 transition-colors">
                 About Us
               </Link>
-              <Link href="/contact" className="hover:text-emerald-400 transition-colors">
+              <Link href="/contact" prefetch={false} className="hover:text-emerald-400 transition-colors">
                 Contact
               </Link>
-              <Link href="/privacy-policy" className="hover:text-emerald-400 transition-colors">
+              <Link href="/privacy-policy" prefetch={false} className="hover:text-emerald-400 transition-colors">
                 Privacy Policy
               </Link>
-              <Link href="/terms" className="hover:text-emerald-400 transition-colors">
+              <Link href="/terms" prefetch={false} className="hover:text-emerald-400 transition-colors">
                 Terms &amp; Conditions
               </Link>
             </div>
           </div>
         )}
       </div>
+
+      {/* Cross-Platform App Installation Guide Modal */}
+      <Modal
+        isOpen={installModalOpen}
+        onClose={() => setInstallModalOpen(false)}
+        title={`Install ${config.system_name || 'LSC ExamHub'} App`}
+        maxWidth="max-w-lg"
+      >
+        <div className="space-y-4 text-xs text-gray-700">
+          <p className="text-gray-600 leading-relaxed">
+            Use {config.system_name || 'LSC ExamHub'} as a standalone app with instant launch from your home screen, desktop, or dock on any device.
+          </p>
+
+          <div className="grid grid-cols-3 gap-1.5 p-1 bg-gray-100 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setGuideTab('android')}
+              className={`py-2 px-2 rounded-lg font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                guideTab === 'android' ? 'bg-white text-emerald-800 shadow-2xs' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <Smartphone className="w-3.5 h-3.5 flex-shrink-0" />
+              <span>Android</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setGuideTab('ios')}
+              className={`py-2 px-2 rounded-lg font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                guideTab === 'ios' ? 'bg-white text-emerald-800 shadow-2xs' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <Share className="w-3.5 h-3.5 flex-shrink-0" />
+              <span>iOS / iPad</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setGuideTab('desktop')}
+              className={`py-2 px-2 rounded-lg font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                guideTab === 'desktop' ? 'bg-white text-emerald-800 shadow-2xs' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <Monitor className="w-3.5 h-3.5 flex-shrink-0" />
+              <span>Computer</span>
+            </button>
+          </div>
+
+          {guideTab === 'android' && (
+            <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+              <p className="font-bold text-emerald-950">Android Phone &amp; Tablet (Chrome / Edge / Brave)</p>
+              <ol className="list-decimal list-inside space-y-1.5 text-gray-700 leading-relaxed">
+                <li>Open this website in <strong>Chrome</strong> or <strong>Microsoft Edge</strong> on your Android phone or tablet.</li>
+                <li>Tap the <strong>Menu (⋮)</strong> icon in the top-right corner of your browser.</li>
+                <li>Select <strong>Install App</strong> or <strong>Add to Home screen</strong> and tap <strong>Install</strong>.</li>
+              </ol>
+            </div>
+          )}
+
+          {guideTab === 'ios' && (
+            <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
+              <p className="font-bold text-blue-950">iPhone &amp; iPad (iOS / iPadOS Safari)</p>
+              <ol className="list-decimal list-inside space-y-1.5 text-gray-700 leading-relaxed">
+                <li>Open this website in <strong>Safari</strong> on your iPhone or iPad.</li>
+                <li>Tap the <strong>Share</strong> icon (square with upward arrow) in the Safari toolbar.</li>
+                <li>Scroll down and tap <strong>Add to Home Screen</strong>, then confirm with <strong>Add</strong>.</li>
+              </ol>
+            </div>
+          )}
+
+          {guideTab === 'desktop' && (
+            <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
+              <p className="font-bold text-gray-900">Windows, Mac &amp; Chromebook Desktop</p>
+              <ol className="list-decimal list-inside space-y-1.5 text-gray-700 leading-relaxed">
+                <li>Open this website in <strong>Google Chrome</strong>, <strong>Microsoft Edge</strong>, or <strong>macOS Safari</strong>.</li>
+                <li>Click the <strong>Install app icon</strong> in the right side of the address bar (or open Browser Menu → <strong>Install / Save page as app</strong> / <strong>Add to Dock</strong>).</li>
+                <li>Click <strong>Install</strong> to create a desktop app shortcut.</li>
+              </ol>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-gray-100">
+            {canNativePrompt && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await triggerInstall();
+                  if (res?.outcome === 'accepted') setInstallModalOpen(false);
+                }}
+                className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Install Now</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setInstallModalOpen(false)}
+              className="px-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-700 font-semibold hover:bg-gray-50"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </Modal>
     </footer>
   );
 }

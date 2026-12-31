@@ -131,10 +131,17 @@ export default function AnnouncementPopupManager() {
     }
   }, [isSuppressedRoute]);
 
-  // Refresh feed whenever auth state or announcements change
+  // Refresh feed whenever auth state or announcements change (deferred cleanly past critical initial paint)
   useEffect(() => {
     if (authLoading || isSuppressedRoute) return;
-    fetchActiveFeed();
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled) fetchActiveFeed();
+    }, 450);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [authLoading, isSuppressedRoute, user?.id, user?.role, user?.branchId, fetchActiveFeed]);
 
   useEffect(() => {

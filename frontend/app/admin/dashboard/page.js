@@ -8,13 +8,18 @@
 import React, { useState, useEffect } from 'react';
 import notify from '../../../lib/notify';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
 import Card from '../../../components/ui/Card';
 import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
-import BulkUploadModal from '../../../components/ui/BulkUploadModal';
+import { DashboardKpiSkeleton } from '../../../components/ui/Skeleton';
 import { useAuth } from '../../../context/AuthContext';
+
+const BulkUploadModal = dynamic(() => import('../../../components/ui/BulkUploadModal'), {
+  ssr: false,
+});
 import {
   Users,
   CreditCard,
@@ -86,22 +91,28 @@ export default function AdminDashboard() {
   };
 
   const handleMarkNotificationRead = async (notifId) => {
+    const prev = notifications;
     try {
-      setNotifications((prev) => prev.filter((n) => n.id !== notifId));
+      setNotifications((curr) => curr.filter((n) => n.id !== notifId));
       await api.post(`/notifications/${notifId}/read`);
+      notify.success('Notification dismissed.');
     } catch (_) {
-      loadStats();
+      setNotifications(prev);
+      notify.error('Could not mark notification read.');
     }
   };
 
   const handleMarkAllNotificationsRead = async () => {
     if (notifications.length === 0) return;
+    const prev = notifications;
     setNotifBusy(true);
+    setNotifications([]);
     try {
       await api.post('/notifications/read-all');
-      setNotifications([]);
+      notify.success('All admin alerts cleared.');
     } catch (_) {
-      loadStats();
+      setNotifications(prev);
+      notify.error('Could not clear alerts.');
     } finally {
       setNotifBusy(false);
     }
@@ -355,147 +366,149 @@ export default function AdminDashboard() {
       </div>
 
       {/* Role-Specific KPI Cards */}
-      {isTeacher ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <Link href="/admin/students" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <Card hover className="h-full bg-white border-gray-200 hover:border-blue-400 transition-all">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500 font-bold uppercase">Assigned Students</span>
-                <span className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center"><Users className="w-4 h-4" /></span>
+      {loading ? (
+        <DashboardKpiSkeleton count={isController ? 3 : 4} />
+      ) : isTeacher ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+          <Link href="/admin/students" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0">
+            <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-blue-400 transition-all min-w-0">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">Assigned Students</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center flex-shrink-0"><Users className="w-4 h-4" /></span>
               </div>
-              <p className="text-3xl font-extrabold text-gray-900 mt-2">{stats.totalStudents || 0}</p>
-              <p className="text-xs text-emerald-700 font-semibold mt-2">{stats.activeStudents || 0} Active • View →</p>
+              <p className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-1.5 sm:mt-2">{stats.totalStudents || 0}</p>
+              <p className="text-[11px] sm:text-xs text-emerald-700 font-semibold mt-1.5 sm:mt-2 truncate">{stats.activeStudents || 0} Active • View →</p>
             </Card>
           </Link>
-          <Link href="/admin/questions" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <Card hover className="h-full bg-white border-gray-200 hover:border-purple-400 transition-all">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500 font-bold uppercase">Questions Authored</span>
-                <span className="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center"><HelpCircle className="w-4 h-4" /></span>
+          <Link href="/admin/questions" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0">
+            <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-purple-400 transition-all min-w-0">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">Questions</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center flex-shrink-0"><HelpCircle className="w-4 h-4" /></span>
               </div>
-              <p className="text-3xl font-extrabold text-purple-700 mt-2">{stats.totalQuestions || 0}</p>
-              <p className="text-xs text-purple-700 font-semibold mt-2">Open Question Bank →</p>
+              <p className="text-2xl sm:text-3xl font-extrabold text-purple-700 mt-1.5 sm:mt-2">{stats.totalQuestions || 0}</p>
+              <p className="text-[11px] sm:text-xs text-purple-700 font-semibold mt-1.5 sm:mt-2 truncate">Question Bank →</p>
             </Card>
           </Link>
-          <Link href="/admin/materials" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <Card hover className="h-full bg-white border-gray-200 hover:border-teal-400 transition-all">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500 font-bold uppercase">Study Materials</span>
-                <span className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center"><FileText className="w-4 h-4" /></span>
+          <Link href="/admin/materials" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0">
+            <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-teal-400 transition-all min-w-0">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">Materials</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center flex-shrink-0"><FileText className="w-4 h-4" /></span>
               </div>
-              <p className="text-3xl font-extrabold text-teal-700 mt-2">{stats.totalMaterials || 0}</p>
-              <p className="text-xs text-teal-700 font-semibold mt-2">Upload Notes & PDFs →</p>
+              <p className="text-2xl sm:text-3xl font-extrabold text-teal-700 mt-1.5 sm:mt-2">{stats.totalMaterials || 0}</p>
+              <p className="text-[11px] sm:text-xs text-teal-700 font-semibold mt-1.5 sm:mt-2 truncate">Notes &amp; PDFs →</p>
             </Card>
           </Link>
-          <Link href="/admin/online-classes" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <Card hover className="h-full bg-white border-gray-200 hover:border-emerald-400 transition-all">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500 font-bold uppercase">Online Classes</span>
-                <span className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center"><Video className="w-4 h-4" /></span>
+          <Link href="/admin/online-classes" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0">
+            <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-emerald-400 transition-all min-w-0">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">Online Classes</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0"><Video className="w-4 h-4" /></span>
               </div>
-              <p className="text-3xl font-extrabold text-emerald-800 mt-2">{stats.totalClasses || 0}</p>
-              <p className="text-xs text-emerald-700 font-semibold mt-2">Schedule Sessions →</p>
+              <p className="text-2xl sm:text-3xl font-extrabold text-emerald-800 mt-1.5 sm:mt-2">{stats.totalClasses || 0}</p>
+              <p className="text-[11px] sm:text-xs text-emerald-700 font-semibold mt-1.5 sm:mt-2 truncate">Sessions →</p>
             </Card>
           </Link>
         </div>
       ) : isBranchStaff ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <Link href="/admin/students" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <Card hover className="h-full bg-white border-gray-200 hover:border-blue-400 transition-all">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500 font-bold uppercase">Branch Students</span>
-                <span className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center"><Users className="w-4 h-4" /></span>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+          <Link href="/admin/students" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0">
+            <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-blue-400 transition-all min-w-0">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">Students</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center flex-shrink-0"><Users className="w-4 h-4" /></span>
               </div>
-              <p className="text-3xl font-extrabold text-gray-900 mt-2">{stats.totalStudents || 0}</p>
-              <p className="text-xs text-emerald-700 font-semibold mt-2">{stats.activeStudents || 0} Active • View →</p>
+              <p className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-1.5 sm:mt-2">{stats.totalStudents || 0}</p>
+              <p className="text-[11px] sm:text-xs text-emerald-700 font-semibold mt-1.5 sm:mt-2 truncate">{stats.activeStudents || 0} Active • View →</p>
             </Card>
           </Link>
-          <Link href="/admin/courses" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <Card hover className="h-full bg-white border-gray-200 hover:border-teal-400 transition-all">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500 font-bold uppercase">Courses</span>
-                <span className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center"><BookOpen className="w-4 h-4" /></span>
+          <Link href="/admin/courses" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0">
+            <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-teal-400 transition-all min-w-0">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">Courses</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center flex-shrink-0"><BookOpen className="w-4 h-4" /></span>
               </div>
-              <p className="text-3xl font-extrabold text-teal-700 mt-2">{stats.totalCourses || 0}</p>
-              <p className="text-xs text-teal-700 font-semibold mt-2">Browse Catalog →</p>
+              <p className="text-2xl sm:text-3xl font-extrabold text-teal-700 mt-1.5 sm:mt-2">{stats.totalCourses || 0}</p>
+              <p className="text-[11px] sm:text-xs text-teal-700 font-semibold mt-1.5 sm:mt-2 truncate">Catalog →</p>
             </Card>
           </Link>
-          <Link href="/admin/materials" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <Card hover className="h-full bg-white border-gray-200 hover:border-indigo-400 transition-all">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500 font-bold uppercase">Study Materials</span>
-                <span className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center"><FileText className="w-4 h-4" /></span>
+          <Link href="/admin/materials" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0">
+            <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-indigo-400 transition-all min-w-0">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">Materials</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center flex-shrink-0"><FileText className="w-4 h-4" /></span>
               </div>
-              <p className="text-3xl font-extrabold text-indigo-700 mt-2">{stats.totalMaterials || 0}</p>
-              <p className="text-xs text-indigo-700 font-semibold mt-2">Manage Materials →</p>
+              <p className="text-2xl sm:text-3xl font-extrabold text-indigo-700 mt-1.5 sm:mt-2">{stats.totalMaterials || 0}</p>
+              <p className="text-[11px] sm:text-xs text-indigo-700 font-semibold mt-1.5 sm:mt-2 truncate">Manage →</p>
             </Card>
           </Link>
-          <Link href="/admin/online-classes" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <Card hover className="h-full bg-white border-gray-200 hover:border-emerald-400 transition-all">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500 font-bold uppercase">Online Classes</span>
-                <span className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center"><Video className="w-4 h-4" /></span>
+          <Link href="/admin/online-classes" className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0">
+            <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-emerald-400 transition-all min-w-0">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">Online Classes</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0"><Video className="w-4 h-4" /></span>
               </div>
-              <p className="text-3xl font-extrabold text-emerald-800 mt-2">{stats.totalClasses || 0}</p>
-              <p className="text-xs text-emerald-700 font-semibold mt-2">View Schedule →</p>
+              <p className="text-2xl sm:text-3xl font-extrabold text-emerald-800 mt-1.5 sm:mt-2">{stats.totalClasses || 0}</p>
+              <p className="text-[11px] sm:text-xs text-emerald-700 font-semibold mt-1.5 sm:mt-2 truncate">Schedule →</p>
             </Card>
           </Link>
         </div>
       ) : (
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${isController ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-5`}>
+        <div className={`grid grid-cols-2 ${isController ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3 sm:gap-5`}>
         <Link
           href="/admin/students"
-          className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0"
         >
-          <Card hover className="h-full bg-white border-gray-200 hover:border-blue-400 transition-all">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-gray-500 font-bold uppercase">
-                {isController ? 'Allocated Students' : 'Total Students'}
+          <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-blue-400 transition-all min-w-0">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">
+                {isController ? 'Allocated' : 'Total Students'}
               </span>
-              <span className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center flex-shrink-0">
                 <Users className="w-4 h-4" />
               </span>
             </div>
-            <p className="text-3xl font-extrabold text-gray-900 mt-2">{stats.totalStudents}</p>
-            <div className="flex items-center justify-between gap-2 mt-2 text-xs">
-              <div className="flex items-center gap-2">
+            <p className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-1.5 sm:mt-2">{stats.totalStudents}</p>
+            <div className="flex flex-wrap items-center justify-between gap-1 mt-1.5 sm:mt-2 text-[11px] sm:text-xs">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <span className="text-emerald-700 font-bold">{stats.activeStudents} Active</span>
                 {!isController && (
                   <>
                     <span className="text-gray-300">•</span>
-                    <span className="text-amber-700 font-semibold">{stats.pendingStudents} Pending</span>
+                    <span className="text-amber-700 font-semibold">{stats.pendingStudents} Pend.</span>
                   </>
                 )}
               </div>
-              <span className="text-[11px] font-bold text-blue-700">Open →</span>
+              <span className="text-[11px] font-bold text-blue-700 hidden sm:inline">Open →</span>
             </div>
           </Card>
         </Link>
 
         <Link
           href="/admin/exams"
-          className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0"
         >
-          <Card hover className="h-full bg-white border-gray-200 hover:border-emerald-400 transition-all">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-gray-500 font-bold uppercase">
-                {isController ? 'Assigned Examinations' : 'Examinations'}
+          <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-emerald-400 transition-all min-w-0">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">
+                {isController ? 'Assigned Exams' : 'Examinations'}
               </span>
-              <span className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
                 <ClipboardCheck className="w-4 h-4" />
               </span>
             </div>
-            <p className="text-3xl font-extrabold text-gray-900 mt-2">{stats.totalExams}</p>
-            <div className="flex items-center justify-between gap-2 mt-2 text-xs">
-              <div className="flex items-center gap-2">
+            <p className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-1.5 sm:mt-2">{stats.totalExams}</p>
+            <div className="flex flex-wrap items-center justify-between gap-1 mt-1.5 sm:mt-2 text-[11px] sm:text-xs">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <span className="text-red-600 font-bold flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse"></span>
-                  {stats.liveExams} Live Now
+                  {stats.liveExams} Live
                 </span>
-                <span className="text-gray-300">•</span>
-                <span className="text-gray-500">Allocated</span>
+                <span className="text-gray-300 hidden sm:inline">•</span>
+                <span className="text-gray-500 hidden sm:inline">Allocated</span>
               </div>
-              <span className="text-[11px] font-bold text-emerald-700">Open →</span>
+              <span className="text-[11px] font-bold text-emerald-700 hidden sm:inline">Open →</span>
             </div>
           </Card>
         </Link>
@@ -503,25 +516,25 @@ export default function AdminDashboard() {
         {!isController && (
           <Link
             href="/admin/payments"
-            className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0"
           >
-            <Card hover className="h-full bg-white border-gray-200 hover:border-purple-400 transition-all">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-gray-500 font-bold uppercase">Fee Collections</span>
-                <span className="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center">
+            <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-purple-400 transition-all min-w-0">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">Fee Collections</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center flex-shrink-0">
                   <CreditCard className="w-4 h-4" />
                 </span>
               </div>
-              <p className="text-3xl font-extrabold text-gray-900 mt-2">
+              <p className="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-1.5 sm:mt-2 truncate">
                 ₹{Number(stats.totalRevenue || 0).toLocaleString()}
               </p>
-              <div className="flex items-center justify-between gap-2 mt-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="text-emerald-700 font-bold">{stats.verifiedPayments} Verified</span>
+              <div className="flex flex-wrap items-center justify-between gap-1 mt-1.5 sm:mt-2 text-[11px] sm:text-xs">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-emerald-700 font-bold">{stats.verifiedPayments} Paid</span>
                   <span className="text-gray-300">•</span>
-                  <span className="text-amber-700 font-semibold">{stats.pendingPayments} Pending</span>
+                  <span className="text-amber-700 font-semibold">{stats.pendingPayments} Pend.</span>
                 </div>
-                <span className="text-[11px] font-bold text-purple-700">Open →</span>
+                <span className="text-[11px] font-bold text-purple-700 hidden sm:inline">Open →</span>
               </div>
             </Card>
           </Link>
@@ -529,19 +542,19 @@ export default function AdminDashboard() {
 
         <Link
           href="/admin/results"
-          className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0"
         >
-          <Card hover className="h-full bg-white border-gray-200 hover:border-amber-400 transition-all">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-gray-500 font-bold uppercase">Average Pass Rate</span>
-              <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+          <Card hover className="h-full p-3.5 sm:p-5 bg-white border-gray-200 hover:border-amber-400 transition-all min-w-0">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] sm:text-xs text-gray-500 font-bold uppercase truncate">Avg Pass Rate</span>
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center flex-shrink-0">
                 <TrendingUp className="w-4 h-4" />
               </span>
             </div>
-            <p className="text-3xl font-extrabold text-emerald-800 mt-2">{stats.passPercentage}%</p>
-            <div className="flex items-center justify-between gap-2 mt-2 text-xs text-gray-500">
-              <span>{isController ? 'Allocated Cohort Competence' : 'Overall Academic Competence'}</span>
-              <span className="text-[11px] font-bold text-amber-700">Results →</span>
+            <p className="text-2xl sm:text-3xl font-extrabold text-emerald-800 mt-1.5 sm:mt-2">{stats.passPercentage}%</p>
+            <div className="flex items-center justify-between gap-1 mt-1.5 sm:mt-2 text-[11px] sm:text-xs text-gray-500">
+              <span className="truncate">{isController ? 'Cohort Competence' : 'Academic Competence'}</span>
+              <span className="text-[11px] font-bold text-amber-700 hidden sm:inline">Results →</span>
             </div>
           </Card>
         </Link>

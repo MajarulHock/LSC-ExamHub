@@ -12,6 +12,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import PriceDisplay from '../../components/ui/PriceDisplay';
+import { CourseGridSkeleton } from '../../components/ui/Skeleton';
 import { Clock, ArrowRight, BookOpen } from 'lucide-react';
 import api from '../../lib/api';
 import { useSiteConfig } from '../../context/SiteConfigContext';
@@ -64,17 +65,9 @@ export default function CoursesPage() {
             </div>
           )}
 
+          <div className="min-h-[460px]">
           {loading ? (
-            <div className="flex flex-wrap justify-center gap-8">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="w-full sm:w-[340px] md:w-[380px] bg-white rounded-2xl p-6 shadow-xs border border-gray-200 animate-pulse space-y-4">
-                  <div className="h-6 w-24 bg-gray-200 rounded mx-auto"></div>
-                  <div className="h-8 w-3/4 bg-gray-200 rounded mx-auto"></div>
-                  <div className="h-16 bg-gray-100 rounded"></div>
-                  <div className="h-10 bg-gray-200 rounded"></div>
-                </div>
-              ))}
-            </div>
+            <CourseGridSkeleton count={2} />
           ) : courses.length === 0 ? (
             <div className="max-w-lg mx-auto bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-3 shadow-xs">
               <BookOpen className="w-10 h-10 text-gray-300 mx-auto" />
@@ -112,6 +105,7 @@ export default function CoursesPage() {
               ))}
             </div>
           )}
+          </div>
         </div>
       </main>
 

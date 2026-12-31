@@ -189,13 +189,36 @@ export default function HomePage() {
                   <div className="lg:col-span-5 flex justify-center min-w-0">
                     <div className="relative w-full max-w-md bg-white rounded-2xl shadow-elevated border border-gray-100 p-5 sm:p-8 text-center overflow-hidden">
                       <div className="absolute -top-4 right-0 w-28 h-28 bg-emerald-100/50 rounded-full blur-2xl pointer-events-none"></div>
-                      <div className="relative mx-auto w-40 h-40 mb-6 flex items-center justify-center">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={heroLogo}
-                          alt={heroCardTitle}
-                          className="max-h-36 max-w-36 object-contain drop-shadow-md mx-auto"
-                        />
+                      <div className="relative mx-auto w-32 h-32 sm:w-40 sm:h-40 mb-5 sm:mb-6 flex items-center justify-center">
+                        {heroLogo === '/logo/logo.png' ? (
+                          <picture>
+                            <source type="image/avif" srcSet="/logo/logo-192.avif" />
+                            <source type="image/webp" srcSet="/logo/logo-192.webp" />
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={heroLogo}
+                              alt={heroCardTitle}
+                              width={144}
+                              height={144}
+                              fetchPriority="high"
+                              loading="eager"
+                              decoding="async"
+                              className="max-h-32 max-w-32 sm:max-h-36 sm:max-w-36 object-contain drop-shadow-md mx-auto"
+                            />
+                          </picture>
+                        ) : (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={heroLogo}
+                            alt={heroCardTitle}
+                            width={144}
+                            height={144}
+                            fetchPriority="high"
+                            loading="eager"
+                            decoding="async"
+                            className="max-h-32 max-w-32 sm:max-h-36 sm:max-w-36 object-contain drop-shadow-md mx-auto"
+                          />
+                        )}
                       </div>
                       <h3 className="font-extrabold text-xl text-gray-900 tracking-tight">
                         {heroCardTitle}

@@ -12,6 +12,7 @@ import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import Modal from '../../../components/ui/Modal';
 import FormattedQuestionText from '../../../components/ui/FormattedQuestionText';
+import { ResultListSkeleton } from '../../../components/ui/Skeleton';
 import {
   Award,
   CheckCircle,
@@ -94,7 +95,9 @@ export default function StudentResultsPage() {
         </div>
       )}
 
-      {results.length === 0 && pendingReviews.length === 0 ? (
+      {loading ? (
+        <ResultListSkeleton count={3} />
+      ) : results.length === 0 && pendingReviews.length === 0 ? (
         <Card className="text-center py-12 bg-white">
           <Award className="w-12 h-12 text-gray-300 mx-auto mb-2" />
           <p className="text-base font-bold text-gray-800">No Published Results Yet</p>

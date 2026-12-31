@@ -1167,14 +1167,14 @@ export default function RegisterPage() {
     <div className="min-h-screen flex flex-col bg-canvas text-gray-900">
       <PublicNavbar />
 
-      <main className="flex-1 py-8 sm:py-12 print:py-0">
+      <main className="flex-1 py-4 sm:py-10 print:py-0">
         <div className="max-w-3xl mx-auto px-4 sm:px-6">
           {/* Page Title & Subtitle */}
-          <div className="text-center mb-8 print:hidden">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-semibold mb-2 border border-emerald-200 shadow-xs">
+          <div className="text-center mb-4 sm:mb-8 print:hidden">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-semibold mb-1.5 border border-emerald-200 shadow-xs">
               <span>Official Student Portal Registration</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+            <h1 className="text-xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
               Student Admission Registration
             </h1>
             <p className="text-xs sm:text-sm text-gray-600 mt-1 max-w-xl mx-auto">
@@ -1184,7 +1184,7 @@ export default function RegisterPage() {
 
           {/* Tabs: New Registration vs Track Status */}
           {!registeredStudent && (
-            <div className="flex justify-center mb-6 print:hidden">
+            <div className="flex justify-center mb-4 sm:mb-6 print:hidden">
               <div className="inline-flex p-1 bg-gray-100/90 rounded-xl border border-gray-200 shadow-2xs">
                 <button
                   type="button"
@@ -1304,47 +1304,60 @@ export default function RegisterPage() {
             />
           ) : activeTab === 'register' ? (
             /* Multi-Step 3-Section Stepper Wizard */
-            <Card key={formResetKey} className="border-gray-200 p-6 sm:p-8 bg-white shadow-subtle rounded-2xl">
-              {/* Stepper Navigation */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 mb-8 pb-5 border-b border-gray-100">
+            <Card key={formResetKey} className="border-gray-200 p-4 sm:p-8 bg-white shadow-subtle rounded-2xl">
+              {/* Stepper Navigation (Responsive Horizontal 3-Column Stepper) */}
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-4 mb-6 sm:mb-8 pb-4 sm:pb-5 border-b border-gray-100">
                 {[
-                  { num: 1, label: 'Section 1', title: 'Personal Details' },
-                  { num: 2, label: 'Section 2', title: 'Course Selection' },
-                  { num: 3, label: 'Section 3', title: 'Payment Options' },
+                  { num: 1, label: 'Section 1', shortTitle: 'Personal', title: 'Personal Details' },
+                  { num: 2, label: 'Section 2', shortTitle: 'Program', title: 'Course Selection' },
+                  { num: 3, label: 'Section 3', shortTitle: 'Payment', title: 'Payment Options' },
                 ].map((s) => (
-                  <div
+                  <button
                     key={s.num}
+                    type="button"
+                    disabled={s.num >= step}
                     onClick={() => {
                       if (s.num < step) setStep(s.num);
                     }}
-                    className={`flex items-center gap-2.5 p-2 rounded-xl transition-all ${
-                      s.num < step ? 'cursor-pointer hover:bg-gray-50' : ''
+                    className={`flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1.5 sm:gap-2.5 p-2 rounded-xl transition-all text-center sm:text-left min-w-0 ${
+                      step === s.num
+                        ? 'bg-emerald-50/70 sm:bg-transparent'
+                        : s.num < step
+                        ? 'cursor-pointer hover:bg-gray-50'
+                        : 'cursor-default'
                     }`}
                   >
                     <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all shadow-xs ${
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 transition-all shadow-xs ${
                         step === s.num
                           ? 'bg-emerald-700 text-white ring-4 ring-emerald-100'
                           : step > s.num
                           ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-gray-100 text-gray-400'
+                          : 'bg-gray-100 text-gray-500'
                       }`}
                     >
                       {step > s.num ? '✓' : s.num}
                     </div>
-                    <div className="text-left hidden sm:block">
-                      <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+                    <div className="min-w-0 w-full sm:w-auto">
+                      <span className="hidden sm:block text-[10px] font-bold text-gray-400 uppercase tracking-wider">
                         {s.label}
                       </span>
                       <span
-                        className={`text-xs font-bold block ${
+                        className={`sm:hidden text-[11px] leading-tight block truncate ${
+                          step === s.num ? 'text-emerald-900 font-extrabold' : 'text-gray-600 font-semibold'
+                        }`}
+                      >
+                        {s.shortTitle}
+                      </span>
+                      <span
+                        className={`hidden sm:block text-xs font-bold ${
                           step === s.num ? 'text-gray-900 font-extrabold' : 'text-gray-500'
                         }`}
                       >
                         {s.title}
                       </span>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
 

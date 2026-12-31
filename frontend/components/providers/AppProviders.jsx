@@ -10,15 +10,18 @@ import { SiteConfigProvider } from '../../context/SiteConfigContext';
 import AnnouncementPopupManager from '../announcements/AnnouncementPopupManager';
 import WebMcpAgentBridge from './WebMcpAgentBridge';
 import ToastHost from '../ui/ToastHost';
+import { PwaInstallProvider } from './PwaInstallProvider';
 
 export default function AppProviders({ children }) {
   return (
     <SiteConfigProvider>
       <AuthProvider>
-        {children}
-        <ToastHost />
-        <AnnouncementPopupManager />
-        <WebMcpAgentBridge />
+        <PwaInstallProvider>
+          {children}
+          <ToastHost />
+          <AnnouncementPopupManager />
+          <WebMcpAgentBridge />
+        </PwaInstallProvider>
       </AuthProvider>
     </SiteConfigProvider>
   );

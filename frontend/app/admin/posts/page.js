@@ -7,6 +7,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import notify from '../../../lib/notify';
 import {
   Plus,
@@ -34,15 +35,19 @@ import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import Modal from '../../../components/ui/Modal';
 import DeleteConfirmModal from '../../../components/ui/DeleteConfirmModal';
-import BulkUploadModal from '../../../components/ui/BulkUploadModal';
 import BulkActionBar from '../../../components/ui/BulkActionBar';
 import { toggleIdInList, toggleAllInList, executeBulkDelete } from '../../../lib/bulkDelete';
-import AnnouncementRichEditor from '../../../components/ui/AnnouncementRichEditor';
 import AnnouncementRichContent, {
   resolveAnnouncementImageUrl,
 } from '../../../components/ui/AnnouncementRichContent';
 import { analyzeLinkSafety, inspectTextForVulgarLinks } from '../../../lib/linkSafety';
 import { useAuth } from '../../../context/AuthContext';
+
+const BulkUploadModal = dynamic(() => import('../../../components/ui/BulkUploadModal'), { ssr: false });
+const AnnouncementRichEditor = dynamic(() => import('../../../components/ui/AnnouncementRichEditor'), {
+  ssr: false,
+  loading: () => <div className="h-44 w-full rounded-xl bg-gray-100 animate-pulse border border-gray-200" />,
+});
 
 const POST_CATEGORIES = [
   'ANNOUNCEMENT',

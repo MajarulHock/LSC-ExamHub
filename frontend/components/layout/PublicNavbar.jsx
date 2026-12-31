@@ -69,16 +69,16 @@ export default function PublicNavbar() {
             <Link href="/" className="hover:text-emerald-700 transition-colors">
               Home
             </Link>
-            <Link href="/courses" className="hover:text-emerald-700 transition-colors">
+            <Link href="/courses" prefetch={false} className="hover:text-emerald-700 transition-colors">
               Courses
             </Link>
-            <Link href="/pricing" className="hover:text-emerald-700 transition-colors">
+            <Link href="/pricing" prefetch={false} className="hover:text-emerald-700 transition-colors">
               Subscription Plans
             </Link>
-            <Link href="/about" className="hover:text-emerald-700 transition-colors">
+            <Link href="/about" prefetch={false} className="hover:text-emerald-700 transition-colors">
               About
             </Link>
-            <Link href="/contact" className="hover:text-emerald-700 transition-colors">
+            <Link href="/contact" prefetch={false} className="hover:text-emerald-700 transition-colors">
               Contact
             </Link>
           </nav>

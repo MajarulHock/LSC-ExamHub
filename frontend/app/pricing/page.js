@@ -12,6 +12,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import PriceDisplay from '../../components/ui/PriceDisplay';
+import { CourseGridSkeleton } from '../../components/ui/Skeleton';
 import { Check, ArrowRight, CreditCard, BookOpen, Award, CheckCircle2 } from 'lucide-react';
 import { useSiteConfig } from '../../context/SiteConfigContext';
 import { useAuth } from '../../context/AuthContext';
@@ -135,20 +136,7 @@ export default function PricingPage() {
           {showCards && (
             <div>
               {loading ? (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                  {[1, 2, 3].map((n) => (
-                    <div key={n} className="bg-white rounded-2xl border border-gray-200 p-8 h-96 animate-pulse space-y-4">
-                      <div className="h-6 bg-gray-200 rounded w-1/2"></div>
-                      <div className="h-4 bg-gray-100 rounded w-3/4"></div>
-                      <div className="h-10 bg-gray-200 rounded w-1/3 mt-6"></div>
-                      <div className="space-y-2 pt-6">
-                        <div className="h-4 bg-gray-100 rounded"></div>
-                        <div className="h-4 bg-gray-100 rounded"></div>
-                        <div className="h-4 bg-gray-100 rounded"></div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <CourseGridSkeleton count={3} />
               ) : activePlans.length === 0 ? (
                 <div className="max-w-lg mx-auto bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-3 shadow-xs">
                   <CreditCard className="w-10 h-10 text-gray-300 mx-auto" />

@@ -1,7 +1,7 @@
 import React, { Suspense } from 'react';
-import '@fontsource-variable/plus-jakarta-sans';
-import '@fontsource-variable/inter';
-import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/plus-jakarta-sans/wght.css';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/jetbrains-mono/wght.css';
 import '../styles/globals.css';
 import AppProviders from '../components/providers/AppProviders';
 import NavigationProgressBar from '../components/ui/NavigationProgressBar';

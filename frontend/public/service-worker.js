@@ -3,11 +3,13 @@
  * Strictly bypasses private authenticated routes, exams, and live API calls.
  */
 
-const CACHE_NAME = 'lsc-examhub-static-v1';
+const CACHE_NAME = 'lsc-examhub-static-v2';
 
 const PRECACHE_URLS = [
   '/manifest.json',
-  '/logo/logo.png',
+  '/logo/logo-192.png',
+  '/logo/logo-192.webp',
+  '/logo/logo-512.png',
   '/critical.css',
   '/lazy-loading.js',
   '/search-tracking.js',

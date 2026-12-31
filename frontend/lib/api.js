@@ -21,6 +21,20 @@ function resolveApiBaseUrl() {
 class ApiClient {
   constructor() {
     this.baseUrl = resolveApiBaseUrl();
+    this._inFlightGets = new Map();
+    this._readCache = new Map();
+  }
+
+  invalidateCache(prefix = '') {
+    if (!prefix) {
+      this._readCache.clear();
+      return;
+    }
+    for (const key of this._readCache.keys()) {
+      if (key.includes(prefix)) {
+        this._readCache.delete(key);
+      }
+    }
   }
 
   hasSessionCookie() {
@@ -30,6 +44,8 @@ class ApiClient {
 
   clearSession() {
     if (typeof window === 'undefined') return;
+    this._readCache.clear();
+    this._inFlightGets.clear();
     localStorage.removeItem('lsc_token');
     localStorage.removeItem('lsc_user');
     localStorage.removeItem('lsc_last_activity');
@@ -181,23 +197,59 @@ class ApiClient {
     }
   }
 
-  get(endpoint, headers = {}) {
-    return this.request(endpoint, { method: 'GET', headers });
+  get(endpoint, headers = {}, cacheOptions = {}) {
+    const method = 'GET';
+    const token = this.getToken() || '';
+    const cacheKey = `${token.slice(-16)}:${endpoint}`;
+    const ttlMs = typeof cacheOptions.ttlMs === 'number'
+      ? cacheOptions.ttlMs
+      : /^\/(settings\/public|courses\?scope=GLOBAL|subscription-plans|curriculum\/)/.test(endpoint)
+      ? 15000
+      : 0;
+
+    if (ttlMs > 0 && !cacheOptions.bypassCache) {
+      const cached = this._readCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        return Promise.resolve(cached.data);
+      }
+    }
+
+    if (this._inFlightGets.has(cacheKey)) {
+      return this._inFlightGets.get(cacheKey);
+    }
+
+    const reqPromise = this.request(endpoint, { method, headers })
+      .then((res) => {
+        if (ttlMs > 0 && res?.success) {
+          this._readCache.set(cacheKey, { data: res, expiresAt: Date.now() + ttlMs });
+        }
+        return res;
+      })
+      .finally(() => {
+        this._inFlightGets.delete(cacheKey);
+      });
+
+    this._inFlightGets.set(cacheKey, reqPromise);
+    return reqPromise;
   }
 
   post(endpoint, body = {}, headers = {}) {
+    this.invalidateCache();
     return this.request(endpoint, { method: 'POST', body, headers });
   }
 
   put(endpoint, body = {}, headers = {}) {
+    this.invalidateCache();
     return this.request(endpoint, { method: 'PUT', body, headers });
   }
 
   patch(endpoint, body = {}, headers = {}) {
+    this.invalidateCache();
     return this.request(endpoint, { method: 'PATCH', body, headers });
   }
 
   delete(endpoint, body = null, headers = {}) {
+    this.invalidateCache();
     const options = { method: 'DELETE', headers };
     if (body) {
       options.body = body;

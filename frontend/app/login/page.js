@@ -100,9 +100,10 @@ function LoginForm() {
 
   const titleText = config.login_title || 'Unified Portal for Students, Teachers & Examination Officers';
   const quoteText = config.login_quote || 'Your education is an investment in yourself and your future.';
-  const descriptionText =
+  const rawDescription =
     config.login_description ||
     'Log in using your registered Student ID or email address. All examinations are synchronized with our authoritative evaluation engine.';
+  const descriptionText = String(rawDescription).replace(/\s*\(e\.g\.\s*LSC\d{4}-\d+\)/gi, '');
 
   // Colors
   const bgFrom = config.login_bg_gradient_from || '#064e3b';
@@ -118,11 +119,57 @@ function LoginForm() {
   const brandSubtitleColor = config.login_brand_subtitle_color || '#34d399';
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-white">
-      {/* Left Column: Institutional Brand Identity (Admin Controlled) */}
+    <div className="min-h-screen flex flex-col md:flex-row bg-white overflow-x-clip">
+      {/* Compact Mobile Brand Bar (< md) so login form appears immediately above the fold */}
       {showLeftPanel && (
         <div
-          className="md:w-1/2 text-white p-8 sm:p-12 lg:p-16 flex flex-col justify-between relative overflow-hidden transition-all duration-300"
+          className="md:hidden text-white px-4 py-3.5 flex items-center justify-between gap-3 border-b border-emerald-900/40"
+          style={{
+            background: `linear-gradient(135deg, ${bgFrom} 0%, ${bgVia} 60%, ${bgTo} 100%)`,
+          }}
+        >
+          <Link href="/" className="inline-flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 bg-white/95 rounded-lg p-1 flex-shrink-0 shadow-xs flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={topLogoUrl}
+                alt={brandTitle}
+                width={28}
+                height={28}
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  e.currentTarget.src = '/logo/logo.png';
+                }}
+              />
+            </div>
+            <div className="min-w-0">
+              <span
+                className="font-extrabold text-sm tracking-tight block truncate"
+                style={{ color: brandTitleColor }}
+              >
+                {brandTitle}
+              </span>
+              <span
+                className="text-[10px] font-bold uppercase tracking-wider block truncate"
+                style={{ color: brandSubtitleColor }}
+              >
+                {brandSubtitle}
+              </span>
+            </div>
+          </Link>
+          <Link
+            href="/"
+            className="text-[11px] font-semibold text-emerald-200 hover:text-white px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 flex-shrink-0"
+          >
+            Home
+          </Link>
+        </div>
+      )}
+
+      {/* Left Column: Institutional Brand Identity on Tablet/Desktop (md+) */}
+      {showLeftPanel && (
+        <div
+          className="hidden md:flex md:w-1/2 text-white p-10 lg:p-16 flex-col justify-between relative overflow-hidden transition-all duration-300"
           style={{
             background: `linear-gradient(135deg, ${bgFrom} 0%, ${bgVia} 50%, ${bgTo} 100%)`,
           }}
@@ -283,9 +330,9 @@ function LoginForm() {
       <div
         className={`${
           showLeftPanel ? 'md:w-1/2' : 'w-full max-w-xl mx-auto'
-        } p-8 sm:p-12 lg:p-16 flex items-center justify-center bg-white`}
+        } flex-1 p-5 sm:p-10 lg:p-16 flex items-center justify-center bg-white min-w-0`}
       >
-        <div className="w-full max-w-md space-y-8">
+        <div className="w-full max-w-md space-y-6 sm:space-y-8">
           <div>
             <h2 className="text-2xl font-bold text-gray-900 tracking-tight">
               Sign In to {config.system_name || 'LSC ExamHub'}

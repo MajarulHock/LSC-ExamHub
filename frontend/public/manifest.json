@@ -1,27 +1,40 @@
 {
+  "id": "/",
   "name": "LSC ExamHub — Learn Study Center",
   "short_name": "LSC ExamHub",
   "description": "Enterprise Learning Management, Online Examination & OMR Processing Platform for Learn Study Center.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#065f46",
   "lang": "en-IN",
   "categories": ["education", "productivity"],
   "icons": [
     {
-      "src": "/logo/logo.png",
+      "src": "/logo/logo-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/logo/logo.png",
+      "src": "/logo/logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/logo/logo-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/logo/logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

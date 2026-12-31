@@ -8,11 +8,13 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../context/AuthContext';
 import api from '../../../lib/api';
 import Card from '../../../components/ui/Card';
 import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
+import { DashboardKpiSkeleton, ResultListSkeleton } from '../../../components/ui/Skeleton';
 import {
   ClipboardList,
   CheckCircle,
@@ -35,6 +37,7 @@ import {
 
 export default function StudentDashboard() {
   const { user } = useAuth();
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [exams, setExams] = useState([]);
   const [materials, setMaterials] = useState([]);
@@ -43,6 +46,11 @@ export default function StudentDashboard() {
   const [copiedTempId, setCopiedTempId] = useState(false);
 
   useEffect(() => {
+    const prefetchTimer = setTimeout(() => {
+      router.prefetch('/student/exams');
+      router.prefetch('/student/results');
+      router.prefetch('/student/courses');
+    }, 1200);
     async function loadDashboardData() {
       try {
         const [examsRes, subRes, perfRes, matRes] = await Promise.all([
@@ -64,6 +72,7 @@ export default function StudentDashboard() {
     }
 
     loadDashboardData();
+    return () => clearTimeout(prefetchTimer);
   }, []);
 
   const copyTempId = () => {
@@ -351,29 +360,33 @@ export default function StudentDashboard() {
       </div>
 
       {/* 4 Interactive Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      {loading ? (
+        <DashboardKpiSkeleton count={4} />
+      ) : (
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
         {stats.map((s) => {
           const Icon = s.icon;
           return (
             <Link
               key={s.title}
               href={s.href}
-              className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-0"
             >
-              <Card hover className="h-full flex items-center gap-4 bg-white border-gray-200 hover:border-emerald-400 transition-all">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${s.color}`}>
-                  <Icon className="w-6 h-6" />
+              <Card hover className="h-full p-3.5 sm:p-5 flex items-center gap-3 sm:gap-4 bg-white border-gray-200 hover:border-emerald-400 transition-all min-w-0">
+                <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${s.color}`}>
+                  <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-gray-500 font-semibold truncate">{s.title}</p>
-                  <p className="text-2xl font-extrabold text-gray-900 mt-0.5">{s.value}</p>
-                  <p className="text-[11px] text-gray-500 mt-0.5 truncate">{s.sub}</p>
+                  <p className="text-[11px] sm:text-xs text-gray-500 font-semibold truncate">{s.title}</p>
+                  <p className="text-xl sm:text-2xl font-extrabold text-gray-900 mt-0.5">{s.value}</p>
+                  <p className="text-[10px] sm:text-[11px] text-gray-500 mt-0.5 truncate">{s.sub}</p>
                 </div>
               </Card>
             </Link>
           );
         })}
       </div>
+      )}
 
       {/* Main Grid: Available Exams, Study Materials & Performance */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -392,9 +405,7 @@ export default function StudentDashboard() {
             </div>
 
             {loading ? (
-              <Card className="p-6 text-center text-xs text-gray-500 bg-white">
-                Loading your examinations...
-              </Card>
+              <ResultListSkeleton count={2} />
             ) : exams.length === 0 ? (
               <Card className="text-center py-10 bg-white border-dashed border-gray-300">
                 <ClipboardList className="w-10 h-10 text-gray-300 mx-auto mb-2" />

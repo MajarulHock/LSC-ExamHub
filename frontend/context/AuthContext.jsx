@@ -168,12 +168,13 @@ export function AuthProvider({ children }) {
   }, [handleInactivityLogout]);
 
   useEffect(() => {
-    // Initial hydration from local storage
+    // Instant hydration from local storage so portals render immediately (<= 100ms LCP)
+    // while refreshUser() validates the session in the background.
     const cachedUser = api.getUser();
     if (cachedUser) {
       setUser(cachedUser);
+      setLoading(false);
     }
-    // Verify current session with server
     refreshUser();
   }, []);
 

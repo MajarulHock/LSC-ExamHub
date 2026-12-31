@@ -103,6 +103,7 @@ export default function StudentLayout({ children }) {
               <Link
                 key={item.label}
                 href={item.href}
+                prefetch={false}
                 className={`flex flex-col items-center justify-center flex-1 min-w-0 px-0.5 py-1 text-[11px] font-medium ${
                   isActive ? 'text-emerald-700 font-bold' : 'text-gray-500 hover:text-gray-900'
                 }`}
