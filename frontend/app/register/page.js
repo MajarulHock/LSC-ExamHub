@@ -603,11 +603,22 @@ export default function RegisterPage() {
 
         if (requestedCourse) {
           setPreselectedCourseName(requestedCourse.name || '');
-          const requestedBranchId = requestedCourse.branchId
-            ? String(requestedCourse.branchId)
-            : branchList[0]?.id
-            ? String(branchList[0].id)
-            : '';
+          let requestedBranchId = requestedCourse.branchId ? String(requestedCourse.branchId) : '';
+          if (!requestedBranchId && requestedCourse.scope === 'GLOBAL') {
+            const eligibleBranch = branchList.find(
+              (b) =>
+                b.restrictGlobalCourses === false ||
+                (Array.isArray(requestedCourse.branchGlobalCourses) &&
+                  requestedCourse.branchGlobalCourses.some((bg) => String(bg.branchId) === String(b.id)))
+            );
+            requestedBranchId = eligibleBranch?.id
+              ? String(eligibleBranch.id)
+              : branchList[0]?.id
+              ? String(branchList[0].id)
+              : '';
+          } else if (!requestedBranchId && branchList[0]?.id) {
+            requestedBranchId = String(branchList[0].id);
+          }
           const subjectClassLevel = requestedCourse.subjects?.find(
             (s) => s.classLevel && s.classLevel.trim() && s.classLevel.toUpperCase() !== 'ALL'
           )?.classLevel;
@@ -683,20 +694,48 @@ export default function RegisterPage() {
     loadInitialData();
   }, []);
 
-  // 2. Filter courses available strictly at the selected branch level (no other branch courses shown)
+  // 1b. Refresh authoritative branch-conducted courses when user changes Branch selection
+  const [branchScopedCourses, setBranchScopedCourses] = useState(null);
+  useEffect(() => {
+    let active = true;
+    if (!formData.branchId) {
+      setBranchScopedCourses(null);
+      return undefined;
+    }
+    api
+      .get(`/courses?branchId=${encodeURIComponent(formData.branchId)}`)
+      .then((res) => {
+        if (!active) return;
+        if (res?.success && Array.isArray(res.data)) {
+          setBranchScopedCourses(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [formData.branchId]);
+
+  // 2. Filter courses available strictly at the selected branch level (only branch's own + enabled Global courses)
   const branchLevelCourses = useMemo(() => {
+    if (Array.isArray(branchScopedCourses)) return branchScopedCourses;
     if (!allCourses || allCourses.length === 0) return [];
     if (!formData.branchId) return allCourses;
 
+    const selectedBr = branches.find((b) => String(b.id) === String(formData.branchId));
+    const isRestricted = selectedBr ? selectedBr.restrictGlobalCourses !== false : true;
+
     return allCourses.filter((course) => {
-      // Exclude courses explicitly assigned to any other branch
-      if (course.branchId && String(course.branchId) !== String(formData.branchId)) {
-        return false;
+      if (course.scope === 'BRANCH') {
+        return Boolean(course.branchId && String(course.branchId) === String(formData.branchId));
       }
-      // Include courses belonging to this branch or global courses
-      return true;
+      if (!isRestricted) return true;
+      return (
+        Array.isArray(course.branchGlobalCourses) &&
+        course.branchGlobalCourses.some((bg) => String(bg.branchId) === String(formData.branchId))
+      );
     });
-  }, [allCourses, formData.branchId]);
+  }, [branchScopedCourses, allCourses, branches, formData.branchId]);
 
   // 3. Extract only those classes that are offered at this branch level
   const branchClasses = useMemo(() => {
@@ -792,7 +831,7 @@ export default function RegisterPage() {
           batchId: firstBatchId,
         }));
       }
-    } else {
+    } else if (formData.courseId || formData.batchId) {
       setFormData((prev) => ({
         ...prev,
         courseId: '',
@@ -1731,6 +1770,12 @@ export default function RegisterPage() {
                       </select>
 
                       {/* Course summary badge */}
+                      {applicableCourses.length === 0 && (
+                        <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 mt-2">
+                          No courses are currently enabled for <strong>{selectedBranchObj?.name || 'this branch'}</strong>. Only courses offered by the selected branch are shown here.
+                        </div>
+                      )}
+
                       {selectedCourseObj && (
                         <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100 text-xs text-emerald-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mt-2 min-w-0">
                           <div className="min-w-0 flex-1">

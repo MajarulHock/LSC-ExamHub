@@ -45,6 +45,7 @@ import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import PriceDisplay from '../../../components/ui/PriceDisplay';
 import PricingFieldsGroup from '../../../components/admin/PricingFieldsGroup';
+import BranchGlobalCourseSelectorModal from '../../../components/admin/BranchGlobalCourseSelectorModal';
 import { getInitialPricingFields, buildPricingPayload } from '../../../lib/pricing';
 import Modal from '../../../components/ui/Modal';
 import DeleteConfirmModal from '../../../components/ui/DeleteConfirmModal';
@@ -74,6 +75,8 @@ export default function BranchAdminDashboardPage() {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkCenterOpen, setBulkCenterOpen] = useState(false);
+  const [globalCoursesModalOpen, setGlobalCoursesModalOpen] = useState(false);
+  const [conductedGlobalCourses, setConductedGlobalCourses] = useState([]);
 
   const [courseForm, setCourseForm] = useState({
     name: '',
@@ -111,6 +114,7 @@ export default function BranchAdminDashboardPage() {
         const all = resCourses.value.data || [];
         const currentBranchId = user?.branchId || branchInfo?.id;
         setCourses(all.filter((c) => c.scope === 'BRANCH' && c.branchId === currentBranchId));
+        setConductedGlobalCourses(all.filter((c) => c.scope === 'GLOBAL'));
       }
       if (resPending.status === 'fulfilled' && resPending.value?.success) {
         setPendingStudents(Array.isArray(resPending.value.data) ? resPending.value.data : []);
@@ -916,7 +920,17 @@ export default function BranchAdminDashboardPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="xs"
+              data-testid="branch-dash-global-courses-btn"
+              onClick={() => setGlobalCoursesModalOpen(true)}
+              className="flex items-center gap-1 border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              Select Global Courses ({conductedGlobalCourses.length})
+            </Button>
             <Button size="xs" onClick={handleOpenCreateCourse} className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white">
               <Plus className="w-3.5 h-3.5" />
               Add Course to Branch
@@ -1353,6 +1367,14 @@ export default function BranchAdminDashboardPage() {
         title="Branch Bulk Upload Center (Excel / CSV)"
         contextOptions={{ courses }}
         onSuccess={loadDashboard}
+      />
+
+      <BranchGlobalCourseSelectorModal
+        isOpen={globalCoursesModalOpen}
+        onClose={() => setGlobalCoursesModalOpen(false)}
+        branchId="current"
+        isSuperAdmin={false}
+        onSaved={loadDashboard}
       />
     </div>
   );

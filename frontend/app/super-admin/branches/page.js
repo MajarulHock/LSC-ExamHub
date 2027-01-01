@@ -57,6 +57,7 @@ import ConfirmModal from '../../../components/ui/ConfirmModal';
 import DeleteConfirmModal from '../../../components/ui/DeleteConfirmModal';
 import BulkUploadModal from '../../../components/ui/BulkUploadModal';
 import BulkActionBar from '../../../components/ui/BulkActionBar';
+import BranchGlobalCourseSelectorModal from '../../../components/admin/BranchGlobalCourseSelectorModal';
 import { toggleIdInList, toggleAllInList, executeBulkDelete } from '../../../lib/bulkDelete';
 
 const HAND_OPEN_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffffff' stroke='%230f172a' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' d='M 8.5 12 V 5.5 C 8.5 4.2 10.5 4.2 10.5 5.5 V 11 M 10.5 10 V 3.5 C 10.5 2.2 12.7 2.2 12.7 3.5 V 10.5 M 12.7 10 V 4.2 C 12.7 2.9 14.9 2.9 14.9 4.2 V 11 M 14.9 11 V 6.5 C 14.9 5.2 17 5.2 17 6.5 V 14.5 C 17 18.2 14.6 20.5 11.2 20.5 H 9.5 C 7.2 20.5 5.5 18.6 4.5 16.2 L 3.3 13.5 C 2.7 12.3 3.9 11 5.1 11.5 L 7 12.4 L 8.5 13 Z'/%3E%3C/svg%3E") 12 12, grab`;
@@ -149,10 +150,13 @@ export default function SuperAdminBranchesPage() {
     openingDate: '',
     workingHours: 'Mon - Sat: 9:00 AM - 6:00 PM',
     status: 'ACTIVE',
+    restrictGlobalCourses: true,
+    allowGlobalCourseSelection: true,
     logo: '',
     coverImage: '',
     adminUserId: '',
   });
+  const [courseControlBranch, setCourseControlBranch] = useState(null);
 
   const [assignUserId, setAssignUserId] = useState('');
   const [assignMode, setAssignMode] = useState('EXISTING'); // 'EXISTING' | 'NEW'
@@ -346,6 +350,8 @@ export default function SuperAdminBranchesPage() {
       openingDate: new Date().toISOString().split('T')[0],
       workingHours: 'Mon - Sat: 9:00 AM - 6:00 PM',
       status: 'ACTIVE',
+      restrictGlobalCourses: true,
+      allowGlobalCourseSelection: true,
       logo: '',
       coverImage: '',
       adminUserId: '',
@@ -376,6 +382,8 @@ export default function SuperAdminBranchesPage() {
       openingDate: branch.openingDate ? String(branch.openingDate).split('T')[0] : '',
       workingHours: branch.workingHours || '',
       status: branch.status || 'ACTIVE',
+      restrictGlobalCourses: branch.restrictGlobalCourses !== false,
+      allowGlobalCourseSelection: branch.allowGlobalCourseSelection !== false,
       logo: branch.logo || '',
       coverImage: branch.coverImage || '',
       adminUserId: branch.adminUser?.id || '',
@@ -1342,6 +1350,17 @@ export default function SuperAdminBranchesPage() {
 
                               {isSuperAdmin && (
                                 <button
+                                  onClick={() => setCourseControlBranch(branch)}
+                                  className="inline-flex items-center justify-center w-8 h-8 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors"
+                                  title="Configure Branch Global Courses & Permissions"
+                                  data-testid={`branch-courses-btn-${branch.id}`}
+                                >
+                                  <BookOpen className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+
+                              {isSuperAdmin && (
+                                <button
                                   onClick={() => openAssignModal(branch)}
                                   className="inline-flex items-center justify-center w-8 h-8 text-gray-600 hover:text-purple-700 bg-white hover:bg-purple-50 border border-gray-200 hover:border-purple-300 rounded-lg transition-colors"
                                   title="Assign / Reassign Branch Administrator"
@@ -1993,6 +2012,34 @@ export default function SuperAdminBranchesPage() {
             />
           </div>
 
+          <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+            <p className="font-bold text-emerald-950 text-[11px] uppercase tracking-wider">
+              Global Course Controls
+            </p>
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formData.restrictGlobalCourses !== false}
+                onChange={(e) => setFormData({ ...formData, restrictGlobalCourses: e.target.checked })}
+                className="mt-0.5 w-4 h-4 rounded border-gray-300 text-emerald-700 focus:ring-emerald-600"
+              />
+              <span className="text-[11px] text-emerald-900">
+                <strong>Selected Global Courses Only:</strong> Students at this branch only see branch courses and explicitly enabled Global Courses.
+              </span>
+            </label>
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formData.allowGlobalCourseSelection !== false}
+                onChange={(e) => setFormData({ ...formData, allowGlobalCourseSelection: e.target.checked })}
+                className="mt-0.5 w-4 h-4 rounded border-gray-300 text-emerald-700 focus:ring-emerald-600"
+              />
+              <span className="text-[11px] text-emerald-900">
+                <strong>Allow Branch Admin Self-Selection:</strong> Branch Admin can add/select Global Courses from their branch dashboard.
+              </span>
+            </label>
+          </div>
+
           <div className="flex justify-end gap-2 pt-3 border-t">
             <Button variant="outline" type="button" onClick={() => setCreateModalOpen(false)}>
               Cancel
@@ -2191,6 +2238,36 @@ export default function SuperAdminBranchesPage() {
               className="w-full px-3 py-2 border rounded-lg focus:ring-1 focus:ring-emerald-500"
             />
           </div>
+
+          {isSuperAdmin && (
+            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+              <p className="font-bold text-emerald-950 text-[11px] uppercase tracking-wider">
+                Global Course Controls
+              </p>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.restrictGlobalCourses !== false}
+                  onChange={(e) => setFormData({ ...formData, restrictGlobalCourses: e.target.checked })}
+                  className="mt-0.5 w-4 h-4 rounded border-gray-300 text-emerald-700 focus:ring-emerald-600"
+                />
+                <span className="text-[11px] text-emerald-900">
+                  <strong>Selected Global Courses Only:</strong> Students at this branch only see branch courses and explicitly enabled Global Courses.
+                </span>
+              </label>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.allowGlobalCourseSelection !== false}
+                  onChange={(e) => setFormData({ ...formData, allowGlobalCourseSelection: e.target.checked })}
+                  className="mt-0.5 w-4 h-4 rounded border-gray-300 text-emerald-700 focus:ring-emerald-600"
+                />
+                <span className="text-[11px] text-emerald-900">
+                  <strong>Allow Branch Admin Self-Selection:</strong> Branch Admin can add/select Global Courses from their branch dashboard.
+                </span>
+              </label>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t">
             {selectedBranch && (
@@ -2501,6 +2578,15 @@ export default function SuperAdminBranchesPage() {
         entityType="branches"
         title="Bulk Provision Institutional Branches (Excel / CSV)"
         onSuccess={loadBranches}
+      />
+
+      <BranchGlobalCourseSelectorModal
+        isOpen={Boolean(courseControlBranch)}
+        onClose={() => setCourseControlBranch(null)}
+        branchId={courseControlBranch?.id}
+        isSuperAdmin={isSuperAdmin}
+        allowBranchSwitch={false}
+        onSaved={loadBranches}
       />
     </div>
   );

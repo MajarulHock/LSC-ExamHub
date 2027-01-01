@@ -10,6 +10,7 @@ const { recordAudit } = require('../../services/auditService');
 const { ensureCompressedDocument, deleteUploadedFileIfLocal, isImageFile } = require('../../utils/imageCompressor');
 const { syncStudentSubscriptions } = require('../subscriptions/subscription.service');
 const { withTransactionIdLock, assertUniqueTransactionId } = require('../../utils/paymentSecurity');
+const { isCourseAllowedForBranch } = require('../branches/branchCourse.service');
 
 /**
  * Register a new student account
@@ -127,7 +128,19 @@ async function register(req, res, next) {
     let cExists = null;
     if (parsedCourseId) {
       cExists = await prisma.course.findUnique({ where: { id: parsedCourseId } });
-      if (cExists) validCourseId = cExists.id;
+      if (cExists) {
+        if (validBranchId) {
+          const eligibility = await isCourseAllowedForBranch(prisma, validBranchId, cExists);
+          if (!eligibility.allowed) {
+            return res.status(403).json({
+              success: false,
+              message: eligibility.reason || 'Selected course is not offered by the chosen branch.',
+              code: 'COURSE_NOT_OFFERED_BY_BRANCH',
+            });
+          }
+        }
+        validCourseId = cExists.id;
+      }
     }
 
     let validBatchId = null;

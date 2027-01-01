@@ -6,6 +6,7 @@
 const prisma = require('../../config/database');
 const { recordAudit } = require('../../services/auditService');
 const { generateBranchRegistrationId } = require('../../utils/idGenerator');
+const { ensureBranchCourseSchema, buildBranchConductedCoursesWhere } = require('./branchCourse.service');
 
 function createHttpError(message, statusCode = 400, code = 'BAD_REQUEST') {
   const err = new Error(message);
@@ -251,6 +252,7 @@ async function listBranches(query = {}, user = null) {
  * Public: Get active branches for student registration and public branch picker
  */
 async function getPublicBranches() {
+  await ensureBranchCourseSchema(prisma);
   const branches = await prisma.branch.findMany({
     where: { status: 'ACTIVE' },
     select: {
@@ -263,6 +265,8 @@ async function getPublicBranches() {
       state: true,
       phone: true,
       logo: true,
+      restrictGlobalCourses: true,
+      allowGlobalCourseSelection: true,
     },
     orderBy: { name: 'asc' },
   });
@@ -273,6 +277,7 @@ async function getPublicBranches() {
  * Super Admin: Create a new institution branch
  */
 async function createBranch(data, actor, req = null) {
+  await ensureBranchCourseSchema(prisma);
   let {
     branchCode,
     name,
@@ -292,6 +297,9 @@ async function createBranch(data, actor, req = null) {
     openingDate,
     workingHours,
     branchType = 'PHYSICAL',
+    restrictGlobalCourses = true,
+    allowGlobalCourseSelection = true,
+    globalCourseIds,
     adminUserId,
   } = data;
 
@@ -401,10 +409,33 @@ async function createBranch(data, actor, req = null) {
       coverImage,
       openingDate: openingDate ? new Date(openingDate) : null,
       workingHours: workingHours || 'Mon - Sat: 9:00 AM - 6:00 PM',
+      restrictGlobalCourses: restrictGlobalCourses !== undefined ? Boolean(restrictGlobalCourses) : true,
+      allowGlobalCourseSelection: allowGlobalCourseSelection !== undefined ? Boolean(allowGlobalCourseSelection) : true,
       status: 'ACTIVE',
       createdBy: actor?.id || null,
     },
   });
+
+  if (Array.isArray(globalCourseIds) && globalCourseIds.length > 0) {
+    const parsedGlobalIds = [...new Set(globalCourseIds.map((id) => parseInt(id, 10)).filter((n) => Number.isInteger(n) && n > 0))];
+    if (parsedGlobalIds.length > 0) {
+      const validGlobals = await prisma.course.findMany({
+        where: { id: { in: parsedGlobalIds }, scope: 'GLOBAL', status: { not: 'ARCHIVED' } },
+        select: { id: true },
+      });
+      if (validGlobals.length > 0) {
+        await prisma.branchGlobalCourse.createMany({
+          data: validGlobals.map((c) => ({
+            branchId: branch.id,
+            courseId: c.id,
+            addedById: actor?.id || null,
+            addedByRole: actor?.role || 'SUPER_ADMIN',
+          })),
+          skipDuplicates: true,
+        });
+      }
+    }
+  }
 
   // Attach validated non-student initial Branch Admin
   if (validatedAdminUser) {
@@ -554,6 +585,7 @@ async function getBranchById(id, user = null) {
   }
 
   const resolvedRegId = branch.registrationId || (await ensureBranchRegistrationId(branch));
+  const branchCourseScope = await buildBranchConductedCoursesWhere(prisma, branch.id);
 
   // Fetch complete rich 360-degree record lists for Overview & Full Record view
   const [
@@ -613,7 +645,7 @@ async function getBranchById(id, user = null) {
     prisma.course.findMany({
       where: {
         status: { not: 'ARCHIVED' },
-        OR: [{ branchId: branch.id }, { scope: 'GLOBAL' }],
+        ...branchCourseScope.prismaWhere,
       },
       include: {
         _count: { select: { students: true, enrollments: true, exams: true, modules: true } },
@@ -825,6 +857,8 @@ async function updateBranch(id, data, actor, req = null) {
         ? { openingDate: data.openingDate ? new Date(data.openingDate) : null }
         : {}),
       ...(data.workingHours !== undefined ? { workingHours: data.workingHours } : {}),
+      ...(data.restrictGlobalCourses !== undefined ? { restrictGlobalCourses: Boolean(data.restrictGlobalCourses) } : {}),
+      ...(data.allowGlobalCourseSelection !== undefined ? { allowGlobalCourseSelection: Boolean(data.allowGlobalCourseSelection) } : {}),
       ...(data.status && ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'].includes(data.status)
         ? { status: data.status }
         : {}),

@@ -251,9 +251,10 @@ model Course {
   exams         Exam[]
   questions     Question[]
   certificates  Certificate[]
-  onlineClasses OnlineClass[]
-  coupons       Coupon[]
-  payments      Payment[]
+  onlineClasses       OnlineClass[]
+  coupons             Coupon[]
+  payments            Payment[]
+  branchGlobalCourses BranchGlobalCourse[]
 
   @@index([status, scope, classLevel])
   @@index([branchId, status])
@@ -1347,12 +1348,14 @@ model Branch {
   logo           String?
   coverImage     String?
   openingDate    DateTime?
-  workingHours   String?
-  status         BranchStatus @default(ACTIVE)
-  createdBy      Int?
-  creator        User?        @relation("BranchCreator", fields: [createdBy], references: [id], onDelete: SetNull)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  workingHours               String?
+  status                     BranchStatus @default(ACTIVE)
+  restrictGlobalCourses      Boolean      @default(true)
+  allowGlobalCourseSelection Boolean      @default(true)
+  createdBy                  Int?
+  creator                    User?        @relation("BranchCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdAt                  DateTime     @default(now())
+  updatedAt                  DateTime     @updatedAt
 
   users              User[]
   studentProfiles    StudentProfile[]
@@ -1371,8 +1374,26 @@ model Branch {
   onlineClasses      OnlineClass[]
   branchRequests     BranchRequest[]
   coupons            Coupon[]
+  branchGlobalCourses BranchGlobalCourse[]
 
   @@map("branches")
+}
+
+model BranchGlobalCourse {
+  id          Int      @id @default(autoincrement())
+  branchId    Int
+  courseId    Int
+  addedById   Int?
+  addedByRole String?
+  createdAt   DateTime @default(now())
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, courseId])
+  @@index([branchId])
+  @@index([courseId])
+  @@map("branch_global_courses")
 }
 
 model BranchRequest {

@@ -17,6 +17,7 @@ import BulkActionBar from '../../../components/ui/BulkActionBar';
 import BulkUploadModal from '../../../components/ui/BulkUploadModal';
 import PriceDisplay from '../../../components/ui/PriceDisplay';
 import PricingFieldsGroup from '../../../components/admin/PricingFieldsGroup';
+import BranchGlobalCourseSelectorModal from '../../../components/admin/BranchGlobalCourseSelectorModal';
 import CourseHighlightsPanel from '../../../components/courses/CourseHighlightsPanel';
 import { getInitialPricingFields, buildPricingPayload } from '../../../lib/pricing';
 import { formatFeatureLinesForInput } from '../../../lib/courseFeatures';
@@ -53,6 +54,7 @@ export default function AdminCoursesPage() {
   const [coursePage, setCoursePage] = useState(1);
   const COURSES_PER_PAGE = 24;
   const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
+  const [globalCoursesModalOpen, setGlobalCoursesModalOpen] = useState(false);
 
   const isSuperAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
   const isBranchAdmin = user?.role === 'BRANCH_ADMIN';
@@ -329,7 +331,12 @@ export default function AdminCoursesPage() {
     const matchesBranch = !selectedBranchFilter || (
       selectedBranchFilter === 'GLOBAL'
         ? c.scope === 'GLOBAL'
-        : (c.scope === 'BRANCH' && String(c.branchId) === selectedBranchFilter)
+        : (
+            (c.scope === 'BRANCH' && String(c.branchId) === selectedBranchFilter) ||
+            (c.scope === 'GLOBAL' &&
+              Array.isArray(c.branchGlobalCourses) &&
+              c.branchGlobalCourses.some((bg) => String(bg.branchId) === selectedBranchFilter))
+          )
     );
     return matchesSearch && matchesBranch;
   });
@@ -374,6 +381,18 @@ export default function AdminCoursesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {(isSuperAdmin || isBranchAdmin) && (
+            <Button
+              variant="outline"
+              size="sm"
+              data-testid="open-branch-global-courses-btn"
+              onClick={() => setGlobalCoursesModalOpen(true)}
+              className="flex items-center gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+            >
+              <Building2 className="w-4 h-4 text-emerald-700" />
+              {isSuperAdmin ? 'Assign Global Courses to Branch' : 'Select Global Courses'}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => setBulkUploadOpen(true)} className="flex items-center gap-1.5">
             <UploadCloud className="w-4 h-4 text-emerald-700" />
             Bulk Upload (Excel / CSV)
@@ -498,6 +517,16 @@ export default function AdminCoursesPage() {
                       {c.branch && (
                         <span className="text-[10px] text-gray-500 font-semibold bg-gray-100 px-1.5 py-0.5 rounded">
                           {c.branch.name}
+                        </span>
+                      )}
+                      {isSuperAdmin && c.scope === 'GLOBAL' && Array.isArray(c.branchGlobalCourses) && (
+                        <span className="text-[10px] text-purple-700 font-semibold bg-purple-50 border border-purple-200 px-1.5 py-0.5 rounded">
+                          {c.branchGlobalCourses.length} Branch{c.branchGlobalCourses.length === 1 ? '' : 'es'} Conducting
+                        </span>
+                      )}
+                      {isBranchAdmin && c.scope === 'GLOBAL' && (
+                        <span className="text-[10px] text-emerald-800 font-semibold bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                          Enabled Global Course
                         </span>
                       )}
                     </div>
@@ -928,6 +957,22 @@ export default function AdminCoursesPage() {
         itemLabel="courses"
         contextOptions={{ branches }}
         onSuccess={loadCourses}
+      />
+
+      <BranchGlobalCourseSelectorModal
+        isOpen={globalCoursesModalOpen}
+        onClose={() => setGlobalCoursesModalOpen(false)}
+        branchId={
+          isSuperAdmin
+            ? selectedBranchFilter && selectedBranchFilter !== 'GLOBAL'
+              ? selectedBranchFilter
+              : branches[0]?.id
+            : 'current'
+        }
+        branches={branches}
+        isSuperAdmin={isSuperAdmin}
+        allowBranchSwitch={isSuperAdmin}
+        onSaved={loadCourses}
       />
     </div>
   );

@@ -13,6 +13,7 @@ const {
   validateCouponForCourse,
   redeemCouponAtomic,
 } = require('../coupons/coupon.service');
+const { isCourseAllowedForBranch } = require('../branches/branchCourse.service');
 
 /**
  * Get paginated list of students with filtering and search
@@ -1324,8 +1325,15 @@ async function assignCourseOrSubscription(req, res, next) {
     if (parsedCourseId && !courseObj) {
       return res.status(404).json({ success: false, message: 'Selected course not found.' });
     }
-    if (courseObj && !isSuperOrGlobalAdmin && courseObj.scope !== 'GLOBAL' && courseObj.branchId !== student.branchId) {
-      return res.status(403).json({ success: false, message: 'Selected course belongs to another branch.' });
+    if (courseObj && !isSuperOrGlobalAdmin && student.branchId) {
+      const branchCheck = await isCourseAllowedForBranch(prisma, student.branchId, courseObj);
+      if (!branchCheck.allowed) {
+        return res.status(403).json({
+          success: false,
+          message: branchCheck.reason || 'Selected course is not offered by this branch.',
+          code: 'COURSE_NOT_OFFERED_BY_BRANCH',
+        });
+      }
     }
 
     const batchObj = parsedBatchId

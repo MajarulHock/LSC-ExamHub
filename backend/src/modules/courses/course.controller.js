@@ -16,13 +16,18 @@ const {
   ensurePricingSchema,
   parseExtendedPricing,
 } = require('../../utils/pricingHelper');
+const {
+  ensureBranchCourseSchema,
+  buildBranchConductedCoursesWhere,
+  isCourseAllowedForBranch,
+} = require('../branches/branchCourse.service');
 
 /**
  * Get all courses
  */
 async function getAllCourses(req, res, next) {
   try {
-    await ensurePricingSchema();
+    await Promise.all([ensurePricingSchema(), ensureBranchCourseSchema()]);
     const search = req.query.search ? req.query.search.trim() : '';
     const status = req.query.status || (req.user?.role === 'STUDENT' ? 'ACTIVE' : undefined);
     const classLevel = req.query.classLevel ? req.query.classLevel.trim() : '';
@@ -41,26 +46,27 @@ async function getAllCourses(req, res, next) {
         OR: [{ scope: 'GLOBAL' }, { branchId: null }],
       };
     } else if (req.user?.role === 'SUPER_ADMIN' || req.user?.role === 'ADMIN') {
-      if (req.query.branchId && !isNaN(parseInt(req.query.branchId, 10))) {
+      if (req.query.conductedByBranchId && !isNaN(parseInt(req.query.conductedByBranchId, 10))) {
+        const scoped = await buildBranchConductedCoursesWhere(prisma, parseInt(req.query.conductedByBranchId, 10));
+        branchFilter = scoped.prismaWhere;
+      } else if (req.query.branchId && !isNaN(parseInt(req.query.branchId, 10))) {
         branchFilter = { branchId: parseInt(req.query.branchId, 10) };
       }
     } else if (req.user) {
       const userBranchId = req.user.branchId || req.user.studentProfile?.branchId || req.user.teacherProfile?.branchId;
       if (userBranchId) {
-        branchFilter = {
-          OR: [{ scope: 'GLOBAL' }, { branchId: userBranchId }],
-        };
+        const scoped = await buildBranchConductedCoursesWhere(prisma, userBranchId);
+        branchFilter = scoped.prismaWhere;
       } else {
         branchFilter = { scope: 'GLOBAL' };
       }
     } else {
-      // Unauthenticated / public (e.g., student admission registration catalog)
+      // Unauthenticated / public (e.g., student admission registration catalog when a branch is selected)
       if (req.query.branchId && !isNaN(parseInt(req.query.branchId, 10))) {
-        branchFilter = {
-          OR: [{ scope: 'GLOBAL' }, { branchId: parseInt(req.query.branchId, 10) }],
-        };
+        const scoped = await buildBranchConductedCoursesWhere(prisma, parseInt(req.query.branchId, 10));
+        branchFilter = scoped.prismaWhere;
       } else {
-        // Return all courses for registration catalog
+        // Return active courses for public catalog showcase
         branchFilter = {};
       }
     }
@@ -109,6 +115,9 @@ async function getAllCourses(req, res, next) {
           },
           batches: {
             select: { id: true, name: true, code: true, schedule: true, status: true },
+          },
+          branchGlobalCourses: {
+            select: { branchId: true },
           },
           _count: {
             select: { students: true, enrollments: true, materials: true, exams: true },
@@ -787,6 +796,17 @@ async function enrollCourse(req, res, next) {
         message: 'Access denied. This course is exclusive to another branch.',
         code: 'CROSS_BRANCH_DENIED',
       });
+    }
+
+    if (req.student.branchId) {
+      const branchCourseCheck = await isCourseAllowedForBranch(prisma, req.student.branchId, course);
+      if (!branchCourseCheck.allowed) {
+        return res.status(403).json({
+          success: false,
+          message: branchCourseCheck.reason || 'This global course is not offered by your branch.',
+          code: 'COURSE_NOT_OFFERED_BY_BRANCH',
+        });
+      }
     }
 
     await ensureCouponSchema();

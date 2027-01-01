@@ -57,6 +57,18 @@ router.get(
   branchController.getBranchReports
 );
 
+router.get(
+  '/current/global-courses',
+  authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN']),
+  branchController.getBranchGlobalCourses
+);
+
+router.put(
+  '/current/global-courses',
+  authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN']),
+  branchController.updateBranchGlobalCourses
+);
+
 // List all branches
 router.get(
   '/',
@@ -110,6 +122,19 @@ router.post(
   '/:id/assign-admin',
   authorize(['SUPER_ADMIN']),
   branchController.assignBranchAdmin
+);
+
+// Branch-specific Global Course selection & controls
+router.get(
+  '/:id/global-courses',
+  authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN']),
+  branchController.getBranchGlobalCourses
+);
+
+router.put(
+  '/:id/global-courses',
+  authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN']),
+  branchController.updateBranchGlobalCourses
 );
 
 // View branch details

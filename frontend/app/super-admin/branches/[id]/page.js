@@ -52,6 +52,7 @@ import Button from '../../../../components/ui/Button';
 import Input from '../../../../components/ui/Input';
 import Modal from '../../../../components/ui/Modal';
 import DeleteConfirmModal from '../../../../components/ui/DeleteConfirmModal';
+import BranchGlobalCourseSelectorModal from '../../../../components/admin/BranchGlobalCourseSelectorModal';
 
 export default function SuperAdminBranchDetailPage() {
   const routeParams = useParams();
@@ -122,6 +123,7 @@ export default function SuperAdminBranchDetailPage() {
   const [deleteCourseModalOpen, setDeleteCourseModalOpen] = useState(false);
   const [courseToDelete, setCourseToDelete] = useState(null);
   const [deleteCourseLoading, setDeleteCourseLoading] = useState(false);
+  const [globalCoursesModalOpen, setGlobalCoursesModalOpen] = useState(false);
 
   const loadBranchDetails = useCallback(async () => {
     try {
@@ -922,19 +924,37 @@ export default function SuperAdminBranchDetailPage() {
         {/* 4. COURSES TAB */}
         {(activeTab === 'academic' || activeTab === 'full') && (
           <Card className="bg-white border-gray-200 shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+            <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
-                  Branch-Specific Courses ({courses.length})
+                  Branch & Conducting Global Courses ({courses.length})
                 </h3>
                 <p className="text-[11px] text-gray-400 mt-0.5">
-                  Curriculum programs provisioned exclusively for {name}.
+                  Courses conducted by {name} • Policy:{' '}
+                  <strong className="text-emerald-800">
+                    {branchData?.restrictGlobalCourses !== false ? 'Selected Global Courses Only' : 'All Global Courses'}
+                  </strong>{' '}
+                  • Branch Self-Selection:{' '}
+                  <strong className={branchData?.allowGlobalCourseSelection ? 'text-emerald-700' : 'text-amber-700'}>
+                    {branchData?.allowGlobalCourseSelection ? 'Allowed' : 'Locked by Super Admin'}
+                  </strong>
                 </p>
               </div>
-              <Button size="xs" onClick={handleOpenAddCourse} className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white">
-                <Plus className="w-3.5 h-3.5" />
-                Add Course to Branch
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => setGlobalCoursesModalOpen(true)}
+                  className="flex items-center gap-1 border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Manage Global Courses
+                </Button>
+                <Button size="xs" onClick={handleOpenAddCourse} className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white">
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Course to Branch
+                </Button>
+              </div>
             </div>
             <div className="overflow-x-auto touch-pan-x [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-emerald-600">
               <table className="min-w-max w-full text-left text-xs">
@@ -1703,6 +1723,15 @@ export default function SuperAdminBranchDetailPage() {
           </div>
         </form>
       </Modal>
+
+      <BranchGlobalCourseSelectorModal
+        isOpen={globalCoursesModalOpen}
+        onClose={() => setGlobalCoursesModalOpen(false)}
+        branchId={branchId}
+        isSuperAdmin={isSuperAdmin}
+        allowBranchSwitch={false}
+        onSaved={loadBranchDetails}
+      />
     </div>
   );
 }

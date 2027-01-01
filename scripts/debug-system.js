@@ -400,6 +400,22 @@ async function runDiagnostics() {
       created.courseId = courseJson.data?.id || null;
       check(courseRes.status === 201 && Boolean(created.courseId), 'Admin creates Global Course via backend API');
 
+      if (created.branchId && created.courseId) {
+        const assignGcRes = await fetch(`${baseUrl}/api/v1/branches/${created.branchId}/global-courses`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+          body: JSON.stringify({
+            courseIds: [created.courseId],
+            restrictGlobalCourses: true,
+            allowGlobalCourseSelection: true,
+          }),
+        });
+        check(
+          assignGcRes.status === 200,
+          'Super Admin assigns Global Course to Branch with course restriction policy enabled'
+        );
+      }
+
       if (created.courseId) {
         const batchRes = await fetch(`${baseUrl}/api/v1/courses/batches`, {
           method: 'POST',

@@ -5,6 +5,7 @@
 
 const branchService = require('./branch.service');
 const branchRequestService = require('./branchRequest.service');
+const branchCourseService = require('./branchCourse.service');
 const { getAuthoritativeBranchId } = require('../../middleware/branchScope');
 
 async function listBranches(req, res, next) {
@@ -293,6 +294,44 @@ async function processBranchRequest(req, res, next) {
   }
 }
 
+async function getBranchGlobalCourses(req, res, next) {
+  try {
+    let targetBranchId = req.params.id;
+    if (!targetBranchId || targetBranchId === 'current' || targetBranchId === 'my') {
+      targetBranchId = getAuthoritativeBranchId(req.user);
+    }
+    const result = await branchCourseService.getBranchGlobalCourseCatalog(targetBranchId, req.user);
+    return res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updateBranchGlobalCourses(req, res, next) {
+  try {
+    let targetBranchId = req.params.id;
+    if (!targetBranchId || targetBranchId === 'current' || targetBranchId === 'my') {
+      targetBranchId = getAuthoritativeBranchId(req.user);
+    }
+    const result = await branchCourseService.syncBranchGlobalCourses(
+      targetBranchId,
+      req.body || {},
+      req.user,
+      req
+    );
+    return res.status(200).json({
+      success: true,
+      message: `Updated conducted global courses for '${result.branch.name}'.`,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   listBranches,
   getPublicBranches,
@@ -310,4 +349,6 @@ module.exports = {
   trackBranchRequest,
   listBranchRequests,
   processBranchRequest,
+  getBranchGlobalCourses,
+  updateBranchGlobalCourses,
 };
