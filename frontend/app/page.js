@@ -12,6 +12,7 @@ import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import PriceDisplay from '../components/ui/PriceDisplay';
+import CourseHighlightsPanel from '../components/courses/CourseHighlightsPanel';
 import {
   BookOpen,
   Award,
@@ -287,12 +288,24 @@ export default function HomePage() {
               <div className="flex flex-wrap justify-center gap-6">
                 {featuredCourses.map((c) => (
                   <Card key={c.id} hover className="w-full sm:w-[340px] md:w-[380px] p-6 bg-white border border-gray-200 flex flex-col justify-between text-center">
-                    <div className="flex flex-col items-center">
-                      <h3 className="text-base font-bold text-gray-900 mb-2 text-center">{c.name}</h3>
-                      <div className="flex items-center justify-center gap-1.5 text-xs text-gray-500 font-medium my-2">
+                    <div className="flex flex-col items-center w-full space-y-2.5">
+                      <h3 className="text-base font-bold text-gray-900 text-center">{c.name}</h3>
+                      {c.description && (
+                        <p className="text-xs text-gray-600 leading-relaxed line-clamp-2 text-center">
+                          {c.description}
+                        </p>
+                      )}
+                      <div className="flex items-center justify-center gap-1.5 text-xs text-gray-500 font-medium">
                         <Clock className="w-4 h-4 text-emerald-600" />
                         <span>Duration: {c.duration || 'Flexible'}</span>
                       </div>
+                      {c.features && (
+                        <CourseHighlightsPanel
+                          features={c.features}
+                          title="Highlights & Privileges"
+                          maxItems={4}
+                        />
+                      )}
                     </div>
 
                     <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-2 mt-4">

@@ -16,6 +16,7 @@ import Input from '../ui/Input';
 import Select from '../ui/Select';
 import Badge from '../ui/Badge';
 import PriceDisplay from '../ui/PriceDisplay';
+import CourseHighlightsPanel from '../courses/CourseHighlightsPanel';
 import { hasStrikethroughPrice, hasCustomPrice } from '../../lib/pricing';
 import {
   Ticket,
@@ -222,6 +223,14 @@ export default function CoursePurchaseModal({ isOpen, onClose, course, onSuccess
             />
           </div>
         </div>
+
+        {course.features && (
+          <CourseHighlightsPanel
+            features={course.features}
+            title="Included Course Highlights & Privileges"
+            maxItems={6}
+          />
+        )}
 
         {/* Apply Coupon Code Section */}
         {originalPrice > 0 && (

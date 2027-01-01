@@ -225,6 +225,7 @@ model Course {
   name        String
   slug        String       @unique
   description String?      @db.Text
+  features    String?      @db.Text // Course Highlights & Privileges (one per line or JSON)
   duration          String?
   price             Decimal      @default(0.00) @db.Decimal(10, 2)
   originalPrice     Decimal?     @db.Decimal(10, 2)

@@ -149,6 +149,8 @@ const SECTION_DEFINITIONS = {
       { key: 'customPriceAmount', required: false, format: 'Optional extra price number', notes: 'Amount for custom label.', width: 16 },
       { key: 'showCustomPrice', required: false, format: 'true | false', notes: 'Show extra price publicly.', width: 14 },
       { key: 'classLevel', required: false, format: 'e.g. Class 10, Competitive', notes: 'Optional target level.', width: 18 },
+      { key: 'description', required: false, format: 'Course description', notes: 'Optional overview text.', width: 28 },
+      { key: 'features', required: false, format: 'Highlights separated by |', notes: 'Shown in frontend highlights panel.', width: 30 },
       { key: 'scope', required: false, format: 'GLOBAL | BRANCH', notes: 'Branch Admins create BRANCH courses.', width: 14 },
       { key: 'branchCode', required: false, format: 'Branch code when scope=BRANCH', notes: 'Uses default branch if blank.', width: 16 },
       { key: 'status', required: false, format: 'ACTIVE | INACTIVE | DRAFT', notes: 'Defaults to ACTIVE.', width: 14 },
@@ -1148,6 +1150,11 @@ async function importCourses({ rows, defaults, user }) {
         ...extPricing.data,
         classLevel: val(row, 'classLevel', 'class') || (defaults.classLevel || null),
         description: val(row, 'description') || null,
+        features: (() => {
+          const rawF = val(row, 'features', 'highlights');
+          if (!rawF) return null;
+          return String(rawF).replace(/\s*\|\s*/g, '\n').trim() || null;
+        })(),
         thumbnail: '/logo/logo.png',
         scope,
         branchId,

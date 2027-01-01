@@ -15,6 +15,7 @@ import Button from '../../../components/ui/Button';
 import Modal from '../../../components/ui/Modal';
 import CoursePurchaseModal from '../../../components/student/CoursePurchaseModal';
 import PriceDisplay from '../../../components/ui/PriceDisplay';
+import CourseHighlightsPanel from '../../../components/courses/CourseHighlightsPanel';
 import {
   BookOpen,
   CheckCircle,
@@ -273,6 +274,15 @@ export default function StudentCoursesPage() {
                     </div>
                     <h3 className="text-xl font-bold text-gray-900 mt-1">{course.name}</h3>
                     <p className="text-xs text-gray-500">{course.description}</p>
+                    {course.features && (
+                      <div className="pt-2">
+                        <CourseHighlightsPanel
+                          features={course.features}
+                          title="Course Highlights & Privileges"
+                          maxItems={6}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex-shrink-0">
@@ -345,6 +355,13 @@ export default function StudentCoursesPage() {
                     </div>
                     <h3 className="text-base font-bold text-gray-900">{c.name}</h3>
                     {c.description && <p className="text-xs text-gray-500 line-clamp-2">{c.description}</p>}
+                    {c.features && (
+                      <CourseHighlightsPanel
+                        features={c.features}
+                        title="Highlights & Privileges"
+                        maxItems={4}
+                      />
+                    )}
                   </div>
 
                   <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-3">

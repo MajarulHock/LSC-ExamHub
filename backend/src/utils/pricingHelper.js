@@ -25,7 +25,7 @@ async function ensurePricingSchema() {
          FROM INFORMATION_SCHEMA.COLUMNS
          WHERE TABLE_SCHEMA = DATABASE()
            AND TABLE_NAME = ?
-           AND COLUMN_NAME IN ('originalPrice', 'customPriceLabel', 'customPriceAmount', 'showCustomPrice')`,
+           AND COLUMN_NAME IN ('originalPrice', 'customPriceLabel', 'customPriceAmount', 'showCustomPrice', 'features')`,
         table
       );
 
@@ -49,6 +49,11 @@ async function ensurePricingSchema() {
       if (!present.has('showCustomPrice')) {
         await prisma.$executeRawUnsafe(
           `ALTER TABLE \`${table}\` ADD COLUMN \`showCustomPrice\` TINYINT(1) NOT NULL DEFAULT 0`
+        );
+      }
+      if (table === 'courses' && !present.has('features')) {
+        await prisma.$executeRawUnsafe(
+          `ALTER TABLE \`courses\` ADD COLUMN \`features\` TEXT NULL`
         );
       }
     }

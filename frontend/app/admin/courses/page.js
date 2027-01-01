@@ -17,7 +17,9 @@ import BulkActionBar from '../../../components/ui/BulkActionBar';
 import BulkUploadModal from '../../../components/ui/BulkUploadModal';
 import PriceDisplay from '../../../components/ui/PriceDisplay';
 import PricingFieldsGroup from '../../../components/admin/PricingFieldsGroup';
+import CourseHighlightsPanel from '../../../components/courses/CourseHighlightsPanel';
 import { getInitialPricingFields, buildPricingPayload } from '../../../lib/pricing';
+import { formatFeatureLinesForInput } from '../../../lib/courseFeatures';
 import { toggleIdInList, toggleAllInList, executeBulkDelete } from '../../../lib/bulkDelete';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../context/AuthContext';
@@ -81,6 +83,7 @@ export default function AdminCoursesPage() {
     duration: '6 Months',
     ...getInitialPricingFields(null, '1999'),
     description: '',
+    features: '',
     status: 'ACTIVE',
     scope: 'GLOBAL',
     branchId: '',
@@ -145,6 +148,7 @@ export default function AdminCoursesPage() {
       duration: '6 Months',
       ...getInitialPricingFields(null, '1999'),
       description: '',
+      features: '',
       status: 'ACTIVE',
       scope: isBranchAdmin ? 'BRANCH' : 'GLOBAL',
       branchId: isBranchAdmin ? (user?.branchId ? String(user.branchId) : '') : '',
@@ -169,6 +173,7 @@ export default function AdminCoursesPage() {
         duration: form.duration,
         ...pricingCheck.payload,
         description: form.description,
+        features: form.features,
         status: form.status,
         scope: isBranchAdmin ? 'BRANCH' : (form.scope || 'GLOBAL'),
         branchId: isBranchAdmin
@@ -186,6 +191,7 @@ export default function AdminCoursesPage() {
           duration: '6 Months',
           ...getInitialPricingFields(null, '1999'),
           description: '',
+          features: '',
           status: 'ACTIVE',
           scope: 'GLOBAL',
           branchId: '',
@@ -213,6 +219,7 @@ export default function AdminCoursesPage() {
       duration: course.duration || '6 Months',
       ...getInitialPricingFields(course, '0'),
       description: course.description || '',
+      features: formatFeatureLinesForInput(course.features),
       status: course.status || 'ACTIVE',
       scope: course.scope || 'GLOBAL',
       branchId: course.branchId ? String(course.branchId) : '',
@@ -237,6 +244,7 @@ export default function AdminCoursesPage() {
         duration: editingCourse.duration,
         ...pricingCheck.payload,
         description: editingCourse.description,
+        features: editingCourse.features,
         status: editingCourse.status,
         ...(isSuperAdmin ? {
           scope: editingCourse.scope,
@@ -501,6 +509,15 @@ export default function AdminCoursesPage() {
                   <h3 className="text-base font-bold text-gray-900 leading-snug mb-2">{c.name}</h3>
                   <p className="text-xs text-gray-500 line-clamp-3 mb-4 leading-relaxed">{c.description}</p>
 
+                  {c.features && (
+                    <CourseHighlightsPanel
+                      features={c.features}
+                      title="Course Highlights & Privileges"
+                      maxItems={4}
+                      className="mb-4"
+                    />
+                  )}
+
                   <div className="p-3 bg-gray-50 rounded-lg text-xs space-y-1.5 border border-gray-100 mb-4">
                     <div className="flex justify-between">
                       <span className="text-gray-400">Duration:</span>
@@ -712,8 +729,24 @@ export default function AdminCoursesPage() {
                 placeholder="Brief summary of learning objectives, curriculum, and career targets..."
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                className="w-full p-2.5 rounded-lg border border-gray-300 text-xs focus:ring-1 focus:ring-emerald-600"
+                className="w-full p-2.5 rounded-lg border border-gray-300 text-base md:text-xs focus:ring-1 focus:ring-emerald-600"
               />
+            </div>
+
+            <div>
+              <label className="block text-gray-700 font-bold mb-1">
+                Course Highlights &amp; Privileges (One per line)
+              </label>
+              <textarea
+                rows={4}
+                placeholder={'Live & Recorded Conceptual Lectures\nComprehensive Printed / PDF Study Notes\nWeekly Mock Tests & Detailed Analytics\n1-on-1 Doubt Resolution & Academic Support'}
+                value={form.features || ''}
+                onChange={(e) => setForm({ ...form, features: e.target.value })}
+                className="w-full p-2.5 rounded-lg border border-gray-300 text-base md:text-xs font-mono focus:ring-1 focus:ring-emerald-600"
+              />
+              <p className="text-[10px] text-gray-400 mt-1">
+                Each line is shown inside the Course Highlights &amp; Privileges panel on the frontend to explain why students take this course.
+              </p>
             </div>
 
             <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
@@ -826,8 +859,24 @@ export default function AdminCoursesPage() {
                 rows={3}
                 value={editingCourse.description}
                 onChange={(e) => setEditingCourse({ ...editingCourse, description: e.target.value })}
-                className="w-full p-2.5 rounded-lg border border-gray-300 text-xs focus:ring-1 focus:ring-emerald-600"
+                className="w-full p-2.5 rounded-lg border border-gray-300 text-base md:text-xs focus:ring-1 focus:ring-emerald-600"
               />
+            </div>
+
+            <div>
+              <label className="block text-gray-700 font-bold mb-1">
+                Course Highlights &amp; Privileges (One per line)
+              </label>
+              <textarea
+                rows={4}
+                placeholder={'Live & Recorded Conceptual Lectures\nComprehensive Printed / PDF Study Notes\nWeekly Mock Tests & Detailed Analytics\n1-on-1 Doubt Resolution & Academic Support'}
+                value={editingCourse.features || ''}
+                onChange={(e) => setEditingCourse({ ...editingCourse, features: e.target.value })}
+                className="w-full p-2.5 rounded-lg border border-gray-300 text-base md:text-xs font-mono focus:ring-1 focus:ring-emerald-600"
+              />
+              <p className="text-[10px] text-gray-400 mt-1">
+                Each line is shown inside the Course Highlights &amp; Privileges panel on the frontend.
+              </p>
             </div>
 
             <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">

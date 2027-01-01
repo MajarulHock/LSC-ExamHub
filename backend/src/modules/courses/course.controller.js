@@ -193,13 +193,25 @@ async function getCourseById(req, res, next) {
   }
 }
 
+function normalizeCourseFeaturesInput(rawFeatures, rawHighlights) {
+  const candidate = rawFeatures !== undefined ? rawFeatures : rawHighlights;
+  if (candidate === undefined) return undefined;
+  if (candidate === null) return null;
+  if (Array.isArray(candidate)) {
+    const joined = candidate.map((v) => String(v || '').trim()).filter(Boolean).join('\n');
+    return joined || null;
+  }
+  const text = String(candidate).trim();
+  return text || null;
+}
+
 /**
  * Create a new course
  */
 async function createCourse(req, res, next) {
   try {
     await ensurePricingSchema();
-    const { name, code, description, duration, price, thumbnail, modules, scope, branchId, status, classLevel } = req.body;
+    const { name, code, description, features, highlights, duration, price, thumbnail, modules, scope, branchId, status, classLevel } = req.body;
 
     if (!name || !code) {
       return res.status(400).json({
@@ -268,12 +280,15 @@ async function createCourse(req, res, next) {
 
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
+    const normalizedFeatures = normalizeCourseFeaturesInput(features, highlights);
+
     const course = await prisma.course.create({
       data: {
         code: trimmedCode,
         name: name.trim(),
         slug: `${slug}-${Date.now().toString().slice(-4)}`,
         description: description || null,
+        features: normalizedFeatures !== undefined ? normalizedFeatures : null,
         duration: duration || null,
         price: parsedPrice,
         ...extPricing.data,
@@ -348,7 +363,8 @@ async function updateCourse(req, res, next) {
       }
     }
 
-    const { name, code, description, duration, price, status, thumbnail, scope, branchId, classLevel } = req.body;
+    const { name, code, description, features, highlights, duration, price, status, thumbnail, scope, branchId, classLevel } = req.body;
+    const normalizedFeatures = normalizeCourseFeaturesInput(features, highlights);
 
     const trimmedCode = code ? code.trim().toUpperCase() : undefined;
     if (trimmedCode && trimmedCode !== existing.code) {
@@ -403,6 +419,7 @@ async function updateCourse(req, res, next) {
         ...(name ? { name: name.trim() } : {}),
         ...(trimmedCode ? { code: trimmedCode } : {}),
         ...(description !== undefined ? { description } : {}),
+        ...(normalizedFeatures !== undefined ? { features: normalizedFeatures } : {}),
         ...(duration !== undefined ? { duration } : {}),
         ...(parsedPrice !== undefined ? { price: parsedPrice } : {}),
         ...extPricing.data,
