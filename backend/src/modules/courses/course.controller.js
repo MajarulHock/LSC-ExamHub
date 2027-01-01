@@ -21,6 +21,7 @@ const {
   buildBranchConductedCoursesWhere,
   isCourseAllowedForBranch,
 } = require('../branches/branchCourse.service');
+const { getOrSet } = require('../../utils/cacheService');
 
 /**
  * Get all courses
@@ -100,31 +101,42 @@ async function getAllCourses(req, res, next) {
     const limit = Math.min(500, Math.max(1, parseInt(req.query.limit || '100', 10) || 100));
     const skip = (page - 1) * limit;
 
-    const [totalCourses, courses] = await Promise.all([
-      hasPagination ? prisma.course.count({ where }) : Promise.resolve(null),
-      prisma.course.findMany({
-        where,
-        ...(hasPagination ? { skip, take: limit } : {}),
-        orderBy: { createdAt: 'desc' },
-        include: {
-          branch: {
-            select: { id: true, name: true, branchCode: true },
+    const cacheKey = `list:u${req.user?.role || 'PUB'}:b${
+      req.query.conductedByBranchId ||
+      req.query.branchId ||
+      req.user?.branchId ||
+      req.user?.studentProfile?.branchId ||
+      'ALL'
+    }:sc${req.query.scope || 'ANY'}:st${status || 'ANY'}:cl${classLevel || 'ANY'}:p${hasPagination ? page : 'ALL'}:l${hasPagination ? limit : 'ALL'}:q${search.toLowerCase()}`;
+
+    const { totalCourses, courses } = await getOrSet('courses', cacheKey, 20, async () => {
+      const [cnt, rows] = await Promise.all([
+        hasPagination ? prisma.course.count({ where }) : Promise.resolve(null),
+        prisma.course.findMany({
+          where,
+          ...(hasPagination ? { skip, take: limit } : {}),
+          orderBy: { createdAt: 'desc' },
+          include: {
+            branch: {
+              select: { id: true, name: true, branchCode: true },
+            },
+            subjects: {
+              select: { id: true, name: true, code: true, _count: { select: { chapters: true } } },
+            },
+            batches: {
+              select: { id: true, name: true, code: true, schedule: true, status: true },
+            },
+            branchGlobalCourses: {
+              select: { branchId: true },
+            },
+            _count: {
+              select: { students: true, enrollments: true, materials: true, exams: true },
+            },
           },
-          subjects: {
-            select: { id: true, name: true, code: true, _count: { select: { chapters: true } } },
-          },
-          batches: {
-            select: { id: true, name: true, code: true, schedule: true, status: true },
-          },
-          branchGlobalCourses: {
-            select: { branchId: true },
-          },
-          _count: {
-            select: { students: true, enrollments: true, materials: true, exams: true },
-          },
-        },
-      }),
-    ]);
+        }),
+      ]);
+      return { totalCourses: cnt, courses: rows };
+    });
 
     return res.status(200).json({
       success: true,

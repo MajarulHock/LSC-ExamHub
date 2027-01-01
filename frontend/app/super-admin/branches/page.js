@@ -58,6 +58,7 @@ import DeleteConfirmModal from '../../../components/ui/DeleteConfirmModal';
 import BulkUploadModal from '../../../components/ui/BulkUploadModal';
 import BulkActionBar from '../../../components/ui/BulkActionBar';
 import BranchGlobalCourseSelectorModal from '../../../components/admin/BranchGlobalCourseSelectorModal';
+import useDebounce from '../../../lib/useDebounce';
 import { toggleIdInList, toggleAllInList, executeBulkDelete } from '../../../lib/bulkDelete';
 
 const HAND_OPEN_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffffff' stroke='%230f172a' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' d='M 8.5 12 V 5.5 C 8.5 4.2 10.5 4.2 10.5 5.5 V 11 M 10.5 10 V 3.5 C 10.5 2.2 12.7 2.2 12.7 3.5 V 10.5 M 12.7 10 V 4.2 C 12.7 2.9 14.9 2.9 14.9 4.2 V 11 M 14.9 11 V 6.5 C 14.9 5.2 17 5.2 17 6.5 V 14.5 C 17 18.2 14.6 20.5 11.2 20.5 H 9.5 C 7.2 20.5 5.5 18.6 4.5 16.2 L 3.3 13.5 C 2.7 12.3 3.9 11 5.1 11.5 L 7 12.4 L 8.5 13 Z'/%3E%3C/svg%3E") 12 12, grab`;
@@ -76,9 +77,14 @@ export default function SuperAdminBranchesPage() {
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 250);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [branchPage, setBranchPage] = useState(1);
   const BRANCHES_PER_PAGE = 25;
+
+  useEffect(() => {
+    setBranchPage(1);
+  }, [debouncedSearchQuery, statusFilter]);
 
   // Branch Requests (Super Admin only)
   const [branchRequests, setBranchRequests] = useState([]);
@@ -185,7 +191,7 @@ export default function SuperAdminBranchesPage() {
   const loadBranches = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await api.get('/branches?limit=500');
+      const res = await api.get('/branches?limit=500', {}, { bypassCache: true });
       if (res?.success) {
         const rawBranches = Array.isArray(res.data) ? res.data : (res.data?.items || res.data?.branches || []);
         const formatted = rawBranches.map((b) => {
@@ -683,15 +689,15 @@ export default function SuperAdminBranchesPage() {
   const inactiveBranches = branches.filter((b) => b.status === 'INACTIVE').length;
   const suspendedBranches = branches.filter((b) => b.status === 'SUSPENDED').length;
 
-  // Filtered branches
+  // Filtered branches (uses debounced search input for responsive rendering)
   const filteredBranches = branches.filter((b) => {
-    const q = (searchQuery || '').toLowerCase();
+    const q = (debouncedSearchQuery || '').trim().toLowerCase();
     const nameMatch = (b.name || '').toLowerCase().includes(q);
     const codeMatch = (b.branchCode || '').toLowerCase().includes(q);
     const cityMatch = (b.city || '').toLowerCase().includes(q);
     const adminMatch = (b.adminUser?.name || '').toLowerCase().includes(q);
 
-    const matchesSearch = nameMatch || codeMatch || cityMatch || adminMatch;
+    const matchesSearch = !q || nameMatch || codeMatch || cityMatch || adminMatch;
     const matchesStatus = statusFilter === 'ALL' || b.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -1168,11 +1174,11 @@ export default function SuperAdminBranchesPage() {
                         safeBranchPage * BRANCHES_PER_PAGE
                       );
                       return paginatedBranches.map((branch) => {
-                      const studentCount = branch._count?.students || 0;
-                      const teacherCount = branch._count?.teachers || 0;
-                      const controllerCount = branch._count?.examControllers || 0;
-                      const courseCount = branch._count?.courses || 0;
-                      const examCount = branch._count?.exams || 0;
+                      const studentCount = branch.studentsCount ?? branch._count?.students ?? branch._count?.studentProfiles ?? 0;
+                      const teacherCount = branch.teachersCount ?? branch._count?.teachers ?? branch._count?.teacherProfiles ?? 0;
+                      const controllerCount = branch.examControllersCount ?? branch._count?.examControllers ?? 0;
+                      const courseCount = branch.coursesCount ?? branch._count?.courses ?? 0;
+                      const examCount = branch.examsCount ?? branch._count?.exams ?? 0;
                       const isChecked = selectedBranchIds.includes(branch.id);
                       const countPill = (val, activeTone) =>
                         `inline-flex items-center justify-center min-w-[2.15rem] px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums border ${val > 0

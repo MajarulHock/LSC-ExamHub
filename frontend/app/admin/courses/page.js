@@ -21,6 +21,7 @@ import BranchGlobalCourseSelectorModal from '../../../components/admin/BranchGlo
 import CourseHighlightsPanel from '../../../components/courses/CourseHighlightsPanel';
 import { getInitialPricingFields, buildPricingPayload } from '../../../lib/pricing';
 import { formatFeatureLinesForInput } from '../../../lib/courseFeatures';
+import useDebounce from '../../../lib/useDebounce';
 import { toggleIdInList, toggleAllInList, executeBulkDelete } from '../../../lib/bulkDelete';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../context/AuthContext';
@@ -50,6 +51,7 @@ export default function AdminCoursesPage() {
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 250);
   const [selectedBranchFilter, setSelectedBranchFilter] = useState('');
   const [coursePage, setCoursePage] = useState(1);
   const COURSES_PER_PAGE = 24;
@@ -322,7 +324,7 @@ export default function AdminCoursesPage() {
   };
 
   const filteredCourses = courses.filter((c) => {
-    const q = searchQuery.toLowerCase();
+    const q = debouncedSearchQuery.toLowerCase();
     const matchesSearch = (
       c.name?.toLowerCase().includes(q) ||
       c.code?.toLowerCase().includes(q) ||
@@ -350,7 +352,7 @@ export default function AdminCoursesPage() {
 
   useEffect(() => {
     setCoursePage(1);
-  }, [searchQuery, selectedBranchFilter]);
+  }, [debouncedSearchQuery, selectedBranchFilter]);
 
   if (user?.role === 'EXAM_CONTROLLER') {
     return (

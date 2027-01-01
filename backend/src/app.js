@@ -13,6 +13,9 @@ const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
 const { generalLimiter } = require('./middleware/rateLimiter');
 const { vulgarLinkMiddleware } = require('./utils/linkFilter');
 const { handleMcpRequest } = require('./utils/seoAndSecurity');
+const { cacheInvalidationMiddleware, getCacheStats } = require('./utils/cacheService');
+const { defaultQueue } = require('./utils/jobQueue');
+const { getAllCircuitBreakerStates } = require('./utils/circuitBreaker');
 
 // Route modules
 const authRoutes = require('./modules/auth/auth.routes');
@@ -191,12 +194,20 @@ app.use('/api', generalLimiter);
 // Automatic vulgar/adult link detection & rejection across write payloads
 app.use('/api', vulgarLinkMiddleware);
 
-// Health check endpoint
+// Automatic namespace cache invalidation on mutating API calls
+app.use('/api', cacheInvalidationMiddleware);
+
+// Health check endpoint (includes cluster worker ID, cache, queue & circuit breaker health)
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'healthy',
     system: 'LSC ExamHub API',
     organization: 'Learn Study Center',
+    pid: process.pid,
+    workerId: process.env.LSC_WORKER_ID || 'single',
+    cache: getCacheStats(),
+    queue: defaultQueue.getStats(),
+    circuitBreakers: getAllCircuitBreakerStates(),
     timestamp: new Date().toISOString(),
   });
 });

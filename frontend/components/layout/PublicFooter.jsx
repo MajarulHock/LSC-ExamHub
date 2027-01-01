@@ -163,6 +163,8 @@ export default function PublicFooter() {
                   <img
                     src={footerLogo}
                     alt="Logo"
+                    loading="lazy"
+                    decoding="async"
                     className="max-h-9 max-w-9 object-contain"
                   />
                 </div>

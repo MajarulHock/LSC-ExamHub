@@ -347,6 +347,8 @@ export default function CoursePurchaseModal({ isOpen, onClose, course, onSuccess
                     <img
                       src={resolveBackendAssetUrl(paymentSettings.payment_qr_code_url)}
                       alt="Institute Payment QR Code"
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-contain rounded-lg"
                     />
                   )}

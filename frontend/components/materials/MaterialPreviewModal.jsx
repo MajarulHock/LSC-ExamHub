@@ -203,6 +203,8 @@ export default function MaterialPreviewModal({ material, isOpen, onClose, onDown
               <img
                 src={viewerUrl}
                 alt={material.title}
+                loading="lazy"
+                decoding="async"
                 className="max-h-[58dvh] w-auto object-contain mx-auto p-2"
               />
             ) : (

@@ -8,6 +8,7 @@ const { recordAudit } = require('../../services/auditService');
 const { generateBranchRegistrationId } = require('../../utils/idGenerator');
 const { ensureBranchCourseSchema, buildBranchConductedCoursesWhere } = require('./branchCourse.service');
 const { ensureFullSchemaSync } = require('../../utils/schemaSync');
+const { getOrSet, invalidateNamespace } = require('../../utils/cacheService');
 
 function createHttpError(message, statusCode = 400, code = 'BAD_REQUEST') {
   const err = new Error(message);
@@ -101,153 +102,285 @@ async function listBranches(query = {}, user = null) {
   const status = query.status || undefined;
   const search = query.search ? query.search.trim() : '';
 
-  const where = {
-    ...(status && status !== 'ALL'
-      ? { status }
-      : status === 'ALL'
-      ? {}
-      : { status: { not: 'ARCHIVED' } }),
-    ...(search
-      ? {
-          OR: [
-            { name: { contains: search } },
-            { branchCode: { contains: search } },
-            { city: { contains: search } },
-            { district: { contains: search } },
-            { email: { contains: search } },
-            { phone: { contains: search } },
-          ],
+  const cacheKey = `list:p${page}:l${limit}:s${status || 'DEF'}:q${search.toLowerCase()}`;
+  return getOrSet('branches', cacheKey, 20, async () => {
+    const where = {
+      ...(status && status !== 'ALL'
+        ? { status }
+        : status === 'ALL'
+        ? {}
+        : { status: { not: 'ARCHIVED' } }),
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search } },
+              { branchCode: { contains: search } },
+              { city: { contains: search } },
+              { district: { contains: search } },
+              { email: { contains: search } },
+              { phone: { contains: search } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, branches] = await Promise.all([
+      prisma.branch.count({ where }),
+      prisma.branch.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          users: {
+            where: { role: 'BRANCH_ADMIN' },
+            orderBy: { updatedAt: 'desc' },
+            select: {
+              id: true,
+              email: true,
+              role: true,
+              adminProfile: { select: { fullName: true, mobile: true } },
+            },
+          },
+          creator: {
+            select: {
+              id: true,
+              email: true,
+              role: true,
+              adminProfile: { select: { fullName: true } },
+            },
+          },
+          branchRequests: {
+            where: { status: 'APPROVED' },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: {
+              id: true,
+              trackingId: true,
+              applicantName: true,
+              email: true,
+              mobile: true,
+              branchOption: true,
+              registrationId: true,
+              processedByName: true,
+              processedByEmail: true,
+              processedAt: true,
+            },
+          },
+          _count: {
+            select: {
+              studentProfiles: true,
+              teacherProfiles: true,
+              staffProfiles: true,
+              courses: true,
+              exams: true,
+              payments: true,
+              subscriptions: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    const branchIds = branches.map((b) => b.id);
+    const [
+      studentUsers,
+      directTeacherProfiles,
+      teacherUsers,
+      teacherAssignments,
+      controllerUsers,
+      controllerAssignments,
+      branchOwnCourses,
+      globalCourses,
+      branchGlobalLinks,
+      relevantExams,
+      totalAll,
+      activeCount,
+      inactiveCount,
+      suspendedCount,
+    ] = await Promise.all([
+      branchIds.length
+        ? prisma.user.groupBy({
+            by: ['branchId'],
+            where: { branchId: { in: branchIds }, role: 'STUDENT' },
+            _count: { id: true },
+          })
+        : Promise.resolve([]),
+      branchIds.length
+        ? prisma.teacherProfile.findMany({
+            where: { branchId: { in: branchIds } },
+            select: { id: true, userId: true, branchId: true },
+          })
+        : Promise.resolve([]),
+      branchIds.length
+        ? prisma.user.findMany({
+            where: { branchId: { in: branchIds }, role: 'TEACHER' },
+            select: { id: true, branchId: true },
+          })
+        : Promise.resolve([]),
+      branchIds.length
+        ? prisma.teacherBranchAssignment.findMany({
+            where: { branchId: { in: branchIds } },
+            select: { branchId: true, teacherId: true, teacher: { select: { userId: true } } },
+          })
+        : Promise.resolve([]),
+      branchIds.length
+        ? prisma.user.findMany({
+            where: { branchId: { in: branchIds }, role: 'EXAM_CONTROLLER' },
+            select: { id: true, branchId: true },
+          })
+        : Promise.resolve([]),
+      branchIds.length
+        ? prisma.examControllerAssignment.findMany({
+            where: { exam: { branchId: { in: branchIds } } },
+            select: { controllerId: true, exam: { select: { branchId: true } } },
+          })
+        : Promise.resolve([]),
+      branchIds.length
+        ? prisma.course.findMany({
+            where: { scope: 'BRANCH', status: { not: 'ARCHIVED' }, branchId: { in: branchIds } },
+            select: { id: true, branchId: true },
+          })
+        : Promise.resolve([]),
+      prisma.course.findMany({
+        where: { scope: 'GLOBAL', status: { not: 'ARCHIVED' } },
+        select: { id: true },
+      }),
+      branchIds.length
+        ? prisma.branchGlobalCourse.findMany({
+            where: { branchId: { in: branchIds }, course: { scope: 'GLOBAL', status: { not: 'ARCHIVED' } } },
+            select: { branchId: true, courseId: true },
+          })
+        : Promise.resolve([]),
+      branchIds.length
+        ? prisma.exam.findMany({
+            where: {
+              status: { not: 'ARCHIVED' },
+              OR: [{ branchId: { in: branchIds } }, { scope: 'GLOBAL' }],
+            },
+            select: { id: true, branchId: true, scope: true, courseId: true },
+          })
+        : Promise.resolve([]),
+      prisma.branch.count({ where: { status: { not: 'ARCHIVED' } } }),
+      prisma.branch.count({ where: { status: 'ACTIVE' } }),
+      prisma.branch.count({ where: { status: 'INACTIVE' } }),
+      prisma.branch.count({ where: { status: 'SUSPENDED' } }),
+    ]);
+
+    const studentUserMap = new Map(studentUsers.map((s) => [s.branchId, s._count.id]));
+
+    const teacherSetMap = new Map();
+    const addTeacher = (bId, key) => {
+      if (!bId) return;
+      if (!teacherSetMap.has(bId)) teacherSetMap.set(bId, new Set());
+      teacherSetMap.get(bId).add(key);
+    };
+    directTeacherProfiles.forEach((t) => addTeacher(t.branchId, t.userId ? `u:${t.userId}` : `tp:${t.id}`));
+    teacherUsers.forEach((u) => addTeacher(u.branchId, `u:${u.id}`));
+    teacherAssignments.forEach((ta) =>
+      addTeacher(ta.branchId, ta.teacher?.userId ? `u:${ta.teacher.userId}` : `tp:${ta.teacherId}`)
+    );
+
+    const controllerSetMap = new Map();
+    const addController = (bId, userId) => {
+      if (!bId || !userId) return;
+      if (!controllerSetMap.has(bId)) controllerSetMap.set(bId, new Set());
+      controllerSetMap.get(bId).add(userId);
+    };
+    controllerUsers.forEach((c) => addController(c.branchId, c.id));
+    controllerAssignments.forEach((ca) => addController(ca.exam?.branchId, ca.controllerId));
+
+    const ownCourseMap = new Map();
+    branchOwnCourses.forEach((c) => {
+      if (!ownCourseMap.has(c.branchId)) ownCourseMap.set(c.branchId, new Set());
+      ownCourseMap.get(c.branchId).add(c.id);
+    });
+    const globalCourseIdSet = new Set(globalCourses.map((c) => c.id));
+    const enabledGlobalMap = new Map();
+    branchGlobalLinks.forEach((l) => {
+      if (!enabledGlobalMap.has(l.branchId)) enabledGlobalMap.set(l.branchId, new Set());
+      enabledGlobalMap.get(l.branchId).add(l.courseId);
+    });
+
+    const items = await Promise.all(
+      branches.map(async (branch) => {
+        const primaryAdmin = branch.users[0] || null;
+        const resolvedRegId = branch.registrationId || (await ensureBranchRegistrationId(branch));
+
+        const studentsCount = Math.max(
+          branch._count.studentProfiles || 0,
+          studentUserMap.get(branch.id) || 0
+        );
+        const teachersCount = teacherSetMap.get(branch.id)?.size || 0;
+        const examControllersCount = controllerSetMap.get(branch.id)?.size || 0;
+
+        const conductedCourseIds = new Set(ownCourseMap.get(branch.id) || []);
+        if (branch.restrictGlobalCourses === false) {
+          globalCourseIdSet.forEach((id) => conductedCourseIds.add(id));
+        } else {
+          (enabledGlobalMap.get(branch.id) || new Set()).forEach((id) => conductedCourseIds.add(id));
         }
-      : {}),
-  };
+        const coursesCount = conductedCourseIds.size;
 
-  const [total, branches] = await Promise.all([
-    prisma.branch.count({ where }),
-    prisma.branch.findMany({
-      where,
-      skip,
-      take: limit,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        users: {
-          where: { role: 'BRANCH_ADMIN' },
-          orderBy: { updatedAt: 'desc' },
-          select: {
-            id: true,
-            email: true,
-            role: true,
-            adminProfile: { select: { fullName: true, mobile: true } },
+        let examsCount = 0;
+        for (const ex of relevantExams) {
+          if (ex.branchId === branch.id) {
+            examsCount += 1;
+          } else if (ex.scope === 'GLOBAL' && ex.courseId && conductedCourseIds.has(ex.courseId)) {
+            examsCount += 1;
+          }
+        }
+
+        return {
+          ...branch,
+          registrationId: resolvedRegId,
+          branchType: branch.branchType || 'PHYSICAL',
+          branchRequest: branch.branchRequests?.[0] || null,
+          branchAdmin: primaryAdmin,
+          adminUser: primaryAdmin
+            ? {
+                id: primaryAdmin.id,
+                email: primaryAdmin.email,
+                name: primaryAdmin.adminProfile?.fullName || primaryAdmin.email.split('@')[0],
+                mobile: primaryAdmin.adminProfile?.mobile || null,
+                role: primaryAdmin.role,
+              }
+            : null,
+          examControllersCount,
+          studentsCount,
+          teachersCount,
+          staffCount: branch._count.staffProfiles,
+          coursesCount,
+          examsCount,
+          _count: {
+            ...branch._count,
+            students: studentsCount,
+            teachers: teachersCount,
+            examControllers: examControllersCount,
+            courses: coursesCount,
+            exams: examsCount,
           },
-        },
-        creator: {
-          select: {
-            id: true,
-            email: true,
-            role: true,
-            adminProfile: { select: { fullName: true } },
-          },
-        },
-        branchRequests: {
-          where: { status: 'APPROVED' },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          select: {
-            id: true,
-            trackingId: true,
-            applicantName: true,
-            email: true,
-            mobile: true,
-            branchOption: true,
-            registrationId: true,
-            processedByName: true,
-            processedByEmail: true,
-            processedAt: true,
-          },
-        },
-        _count: {
-          select: {
-            studentProfiles: true,
-            teacherProfiles: true,
-            staffProfiles: true,
-            courses: true,
-            exams: true,
-            payments: true,
-            subscriptions: true,
-          },
+        };
+      })
+    );
+
+    return {
+      items,
+      branches: items,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        metrics: {
+          totalBranches: totalAll,
+          activeBranches: activeCount,
+          inactiveBranches: inactiveCount,
+          suspendedBranches: suspendedCount,
         },
       },
-    }),
-  ]);
-
-  // Aggregate exam controllers per branch
-  const branchIds = branches.map((b) => b.id);
-  const controllers = await prisma.user.groupBy({
-    by: ['branchId'],
-    where: {
-      branchId: { in: branchIds },
-      role: 'EXAM_CONTROLLER',
-    },
-    _count: { id: true },
+    };
   });
-
-  const controllerMap = {};
-  controllers.forEach((c) => {
-    if (c.branchId) controllerMap[c.branchId] = c._count.id;
-  });
-
-  // Calculate status summary metrics
-  const [totalAll, activeCount, inactiveCount, suspendedCount] = await Promise.all([
-    prisma.branch.count({ where: { status: { not: 'ARCHIVED' } } }),
-    prisma.branch.count({ where: { status: 'ACTIVE' } }),
-    prisma.branch.count({ where: { status: 'INACTIVE' } }),
-    prisma.branch.count({ where: { status: 'SUSPENDED' } }),
-  ]);
-
-  const items = await Promise.all(
-    branches.map(async (branch) => {
-      const primaryAdmin = branch.users[0] || null;
-      const resolvedRegId = branch.registrationId || (await ensureBranchRegistrationId(branch));
-      return {
-        ...branch,
-        registrationId: resolvedRegId,
-        branchType: branch.branchType || 'PHYSICAL',
-        branchRequest: branch.branchRequests?.[0] || null,
-        branchAdmin: primaryAdmin,
-        adminUser: primaryAdmin
-          ? {
-              id: primaryAdmin.id,
-              email: primaryAdmin.email,
-              name: primaryAdmin.adminProfile?.fullName || primaryAdmin.email.split('@')[0],
-              mobile: primaryAdmin.adminProfile?.mobile || null,
-              role: primaryAdmin.role,
-            }
-          : null,
-        examControllersCount: controllerMap[branch.id] || 0,
-        studentsCount: branch._count.studentProfiles,
-        teachersCount: branch._count.teacherProfiles,
-        staffCount: branch._count.staffProfiles,
-        coursesCount: branch._count.courses,
-        examsCount: branch._count.exams,
-      };
-    })
-  );
-
-  return {
-    items,
-    branches: items,
-    meta: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-      metrics: {
-        totalBranches: totalAll,
-        activeBranches: activeCount,
-        inactiveBranches: inactiveCount,
-        suspendedBranches: suspendedCount,
-      },
-    },
-  };
 }
 
 /**
@@ -255,24 +388,25 @@ async function listBranches(query = {}, user = null) {
  */
 async function getPublicBranches() {
   await ensureBranchCourseSchema(prisma);
-  const branches = await prisma.branch.findMany({
-    where: { status: 'ACTIVE' },
-    select: {
-      id: true,
-      branchCode: true,
-      name: true,
-      slug: true,
-      city: true,
-      district: true,
-      state: true,
-      phone: true,
-      logo: true,
-      restrictGlobalCourses: true,
-      allowGlobalCourseSelection: true,
-    },
-    orderBy: { name: 'asc' },
-  });
-  return branches;
+  return getOrSet('branches', 'public', 30, () =>
+    prisma.branch.findMany({
+      where: { status: 'ACTIVE' },
+      select: {
+        id: true,
+        branchCode: true,
+        name: true,
+        slug: true,
+        city: true,
+        district: true,
+        state: true,
+        phone: true,
+        logo: true,
+        restrictGlobalCourses: true,
+        allowGlobalCourseSelection: true,
+      },
+      orderBy: { name: 'asc' },
+    })
+  );
 }
 
 /**
@@ -892,6 +1026,7 @@ async function updateBranch(id, data, actor, req = null) {
   });
 
   await ensureBranchRegistrationId(updated);
+  await invalidateNamespace('branches').catch(() => {});
 
   await recordAudit({
     actorId: actor?.id,

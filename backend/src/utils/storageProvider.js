@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { getCircuitBreaker } = require('./circuitBreaker');
 
 function getStorageConfig() {
   const provider = String(process.env.STORAGE_PROVIDER || 'local').trim().toLowerCase() === 's3' ? 's3' : 'local';
@@ -110,10 +111,15 @@ async function storeObject({ key, buffer, contentType = 'application/octet-strea
       secretAccessKey: cfg.secretAccessKey,
     });
 
-    const resp = await fetch(objectUrl, { method: 'PUT', headers, body: buffer });
-    if (!resp.ok) {
-      throw new Error(`S3 upload failed with HTTP ${resp.status}`);
-    }
+    const storageBreaker = getCircuitBreaker('object_storage', { failureThreshold: 4, resetTimeoutMs: 25000 });
+    const resp = await storageBreaker.execute(async () => {
+      const r = await fetch(objectUrl, { method: 'PUT', headers, body: buffer });
+      if (!r.ok) {
+        throw new Error(`S3 upload failed with HTTP ${r.status}`);
+      }
+      return r;
+    });
+    void resp;
     return {
       provider: 's3',
       key: cleanKey,

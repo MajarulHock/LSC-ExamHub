@@ -4,10 +4,9 @@
 // zero-dependency bounded TTL in-memory fallback for single-node hosts.
 // ============================================================
 
-const net = require('net');
-const tls = require('tls');
 const { rateLimit } = require('express-rate-limit');
 const env = require('../config/env');
+const { runRedisCommands } = require('../utils/redisClient');
 
 class BoundedMemoryRateStore {
   constructor(windowMs, maxEntries = 20000) {
@@ -80,68 +79,7 @@ class RedisRateLimitStore {
   }
 
   async runRedisCommands(commandList) {
-    const parsed = new URL(this.redisUrl);
-    const isTls = parsed.protocol === 'rediss:';
-    const host = parsed.hostname || '127.0.0.1';
-    const port = parseInt(parsed.port || (isTls ? '6380' : '6379'), 10);
-    const password = parsed.password ? decodeURIComponent(parsed.password) : null;
-    const username = parsed.username ? decodeURIComponent(parsed.username) : null;
-    const db = parsed.pathname && parsed.pathname.length > 1 ? parseInt(parsed.pathname.slice(1), 10) : 0;
-
-    const encodeCmd = (parts) =>
-      `*${parts.length}\r\n` + parts.map((p) => `$${Buffer.byteLength(String(p))}\r\n${String(p)}\r\n`).join('');
-
-    return new Promise((resolve, reject) => {
-      const rejectUnauthorized = process.env.REDIS_TLS_REJECT_UNAUTHORIZED !== 'false';
-      const socket = isTls
-        ? tls.connect({ host, port, rejectUnauthorized })
-        : net.createConnection({ host, port });
-
-      socket.setTimeout(1200);
-      let raw = '';
-      let expectedReplies = 0;
-
-      socket.once('connect', () => {
-        const cmds = [];
-        if (password) {
-          cmds.push(encodeCmd(username ? ['AUTH', username, password] : ['AUTH', password]));
-          expectedReplies++;
-        }
-        if (db > 0) {
-          cmds.push(encodeCmd(['SELECT', db]));
-          expectedReplies++;
-        }
-        for (const parts of commandList) {
-          cmds.push(encodeCmd(parts));
-          expectedReplies++;
-        }
-        socket.write(cmds.join(''));
-      });
-
-      socket.on('data', (chunk) => {
-        raw += chunk.toString('utf8');
-        if (!raw.endsWith('\r\n')) return;
-        const lines = raw.split('\r\n').filter(Boolean);
-        const errLine = lines.find((line) => line.startsWith('-'));
-        if (errLine) {
-          socket.destroy();
-          return reject(new Error(errLine.slice(1)));
-        }
-        if (lines.length >= expectedReplies) {
-          socket.destroy();
-          resolve(lines.slice(-commandList.length));
-        }
-      });
-
-      socket.once('timeout', () => {
-        socket.destroy();
-        reject(new Error('Redis timeout'));
-      });
-      socket.once('error', (err) => {
-        socket.destroy();
-        reject(err);
-      });
-    });
+    return runRedisCommands(commandList, this.redisUrl);
   }
 
   async runRedisIncr(fullKey) {
@@ -150,15 +88,8 @@ class RedisRateLimitStore {
       ['PEXPIRE', fullKey, this.windowMs, 'NX'],
       ['PTTL', fullKey],
     ]);
-    const incrLine = replies[0] || '';
-    const pttlLine = replies[2] || '';
-    if (!incrLine.startsWith(':')) {
-      throw new Error('Unexpected Redis RESP INCR response');
-    }
-    const totalHits = parseInt(incrLine.slice(1), 10) || 1;
-    const ttlMs = pttlLine.startsWith(':')
-      ? Math.max(1000, parseInt(pttlLine.slice(1), 10))
-      : this.windowMs;
+    const totalHits = Number(replies[0]) || 1;
+    const ttlMs = Number(replies[2]) > 0 ? Number(replies[2]) : this.windowMs;
     return { totalHits, resetTime: new Date(Date.now() + ttlMs) };
   }
 

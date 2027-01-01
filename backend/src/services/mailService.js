@@ -8,6 +8,8 @@ const net = require('net');
 const tls = require('tls');
 const prisma = require('../config/database');
 const env = require('../config/env');
+const { getCircuitBreaker } = require('../utils/circuitBreaker');
+const { defaultQueue } = require('../utils/jobQueue');
 
 async function resolveMessagingConfig() {
   const keys = [
@@ -135,6 +137,11 @@ function extractEmailAddress(addr) {
  * Send email directly via RFC 5321 SMTP over net/tls.
  */
 async function sendEmail({ to, subject, text, html = null, configOverride = null }) {
+  const smtpBreaker = getCircuitBreaker('smtp', { failureThreshold: 5, resetTimeoutMs: 30000 });
+  return smtpBreaker.execute(() => sendEmailDirect({ to, subject, text, html, configOverride }));
+}
+
+async function sendEmailDirect({ to, subject, text, html = null, configOverride = null }) {
   const cfg = configOverride || (await resolveMessagingConfig());
   if (!cfg.smtpHost) {
     return { delivered: false, reason: 'SMTP_NOT_CONFIGURED' };
@@ -232,6 +239,11 @@ async function sendEmail({ to, subject, text, html = null, configOverride = null
 }
 
 async function sendWhatsAppWebhook({ mobile, message, mediaUrl = null, meta = {}, configOverride = null }) {
+  const waBreaker = getCircuitBreaker('whatsapp', { failureThreshold: 5, resetTimeoutMs: 30000 });
+  return waBreaker.execute(() => sendWhatsAppWebhookDirect({ mobile, message, mediaUrl, meta, configOverride }));
+}
+
+async function sendWhatsAppWebhookDirect({ mobile, message, mediaUrl = null, meta = {}, configOverride = null }) {
   const cfg = configOverride || (await resolveMessagingConfig());
   if (!cfg.whatsappWebhookUrl) {
     return { delivered: false, reason: 'WHATSAPP_WEBHOOK_NOT_CONFIGURED' };
@@ -278,9 +290,22 @@ async function getMessagingCapabilities() {
   };
 }
 
+defaultQueue.registerHandler('SEND_EMAIL', async (payload) => sendEmail(payload));
+defaultQueue.registerHandler('SEND_WHATSAPP_WEBHOOK', async (payload) => sendWhatsAppWebhook(payload));
+
+function enqueueEmail(payload, opts = {}) {
+  return defaultQueue.enqueue('SEND_EMAIL', payload, opts);
+}
+
+function enqueueWhatsApp(payload, opts = {}) {
+  return defaultQueue.enqueue('SEND_WHATSAPP_WEBHOOK', payload, opts);
+}
+
 module.exports = {
   resolveMessagingConfig,
   sendEmail,
   sendWhatsAppWebhook,
   getMessagingCapabilities,
+  enqueueEmail,
+  enqueueWhatsApp,
 };

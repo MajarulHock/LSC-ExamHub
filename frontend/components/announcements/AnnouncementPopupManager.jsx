@@ -265,6 +265,8 @@ export default function AnnouncementPopupManager() {
               <img
                 src={resolveAnnouncementImageUrl(current.featuredImage)}
                 alt={current.title}
+                loading="lazy"
+                decoding="async"
                 className="max-h-[38dvh] w-auto object-contain rounded-lg"
               />
             </div>

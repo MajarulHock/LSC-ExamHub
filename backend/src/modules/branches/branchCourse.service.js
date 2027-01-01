@@ -6,6 +6,7 @@
 
 const prisma = require('../../config/database');
 const { recordAudit } = require('../../services/auditService');
+const { invalidateNamespace } = require('../../utils/cacheService');
 
 let schemaSyncedPromise = null;
 
@@ -397,6 +398,8 @@ async function syncBranchGlobalCourses(rawBranchId, payload = {}, actor, req = n
     },
     req,
   });
+
+  await Promise.allSettled([invalidateNamespace('branches'), invalidateNamespace('courses')]);
 
   return getBranchGlobalCourseCatalog(branch.id, actor);
 }
