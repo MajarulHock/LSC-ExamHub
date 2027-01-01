@@ -512,7 +512,7 @@ export default function AdminCoursesPage() {
                   {c.features && (
                     <CourseHighlightsPanel
                       features={c.features}
-                      title="Course Highlights & Privileges"
+                      title="Course Highlights"
                       maxItems={4}
                       className="mb-4"
                     />
@@ -735,17 +735,17 @@ export default function AdminCoursesPage() {
 
             <div>
               <label className="block text-gray-700 font-bold mb-1">
-                Course Highlights &amp; Privileges (One per line)
+                Course Highlights (One per line)
               </label>
               <textarea
                 rows={4}
-                placeholder={'Live & Recorded Conceptual Lectures\nComprehensive Printed / PDF Study Notes\nWeekly Mock Tests & Detailed Analytics\n1-on-1 Doubt Resolution & Academic Support'}
+                placeholder={'Class 11 & 12 Focus: Complete syllabus coverage.\nFundamentals First: Strong basics for faster understanding.\nLive Classes: Interactive, real-time learning with doubt clearing.'}
                 value={form.features || ''}
                 onChange={(e) => setForm({ ...form, features: e.target.value })}
                 className="w-full p-2.5 rounded-lg border border-gray-300 text-base md:text-xs font-mono focus:ring-1 focus:ring-emerald-600"
               />
               <p className="text-[10px] text-gray-400 mt-1">
-                Each line is shown inside the Course Highlights &amp; Privileges panel on the frontend to explain why students take this course.
+                Each line appears inside the Course Highlights panel on the frontend to show why students should join this course.
               </p>
             </div>
 
@@ -865,17 +865,17 @@ export default function AdminCoursesPage() {
 
             <div>
               <label className="block text-gray-700 font-bold mb-1">
-                Course Highlights &amp; Privileges (One per line)
+                Course Highlights (One per line)
               </label>
               <textarea
                 rows={4}
-                placeholder={'Live & Recorded Conceptual Lectures\nComprehensive Printed / PDF Study Notes\nWeekly Mock Tests & Detailed Analytics\n1-on-1 Doubt Resolution & Academic Support'}
+                placeholder={'Class 11 & 12 Focus: Complete syllabus coverage.\nFundamentals First: Strong basics for faster understanding.\nLive Classes: Interactive, real-time learning with doubt clearing.'}
                 value={editingCourse.features || ''}
                 onChange={(e) => setEditingCourse({ ...editingCourse, features: e.target.value })}
                 className="w-full p-2.5 rounded-lg border border-gray-300 text-base md:text-xs font-mono focus:ring-1 focus:ring-emerald-600"
               />
               <p className="text-[10px] text-gray-400 mt-1">
-                Each line is shown inside the Course Highlights &amp; Privileges panel on the frontend.
+                Each line appears inside the Course Highlights panel on the frontend.
               </p>
             </div>
 

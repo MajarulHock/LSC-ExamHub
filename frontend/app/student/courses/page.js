@@ -278,8 +278,8 @@ export default function StudentCoursesPage() {
                       <div className="pt-2">
                         <CourseHighlightsPanel
                           features={course.features}
-                          title="Course Highlights & Privileges"
-                          maxItems={6}
+                          title="Course Highlights"
+                          maxItems={4}
                         />
                       </div>
                     )}
@@ -358,8 +358,8 @@ export default function StudentCoursesPage() {
                     {c.features && (
                       <CourseHighlightsPanel
                         features={c.features}
-                        title="Highlights & Privileges"
-                        maxItems={4}
+                        title="Course Highlights"
+                        maxItems={3}
                       />
                     )}
                   </div>

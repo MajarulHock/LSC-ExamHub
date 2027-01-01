@@ -227,8 +227,8 @@ export default function CoursePurchaseModal({ isOpen, onClose, course, onSuccess
         {course.features && (
           <CourseHighlightsPanel
             features={course.features}
-            title="Included Course Highlights & Privileges"
-            maxItems={6}
+            title="Course Highlights"
+            maxItems={4}
           />
         )}
 

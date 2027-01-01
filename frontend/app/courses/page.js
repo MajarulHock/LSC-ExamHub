@@ -8,13 +8,9 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import PublicNavbar from '../../components/layout/PublicNavbar';
 import PublicFooter from '../../components/layout/PublicFooter';
-import Button from '../../components/ui/Button';
-import Card from '../../components/ui/Card';
-import Badge from '../../components/ui/Badge';
-import PriceDisplay from '../../components/ui/PriceDisplay';
-import CourseHighlightsPanel from '../../components/courses/CourseHighlightsPanel';
+import CourseCarousel from '../../components/courses/CourseCarousel';
 import { CourseGridSkeleton } from '../../components/ui/Skeleton';
-import { Clock, ArrowRight, BookOpen } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import api from '../../lib/api';
 import { useSiteConfig } from '../../context/SiteConfigContext';
 
@@ -78,47 +74,13 @@ export default function CoursesPage() {
               </p>
             </div>
           ) : (
-            <div className="flex flex-wrap justify-center gap-8">
-              {courses.map((c) => (
-                <Card key={c.id} hover className="w-full sm:w-[340px] md:w-[380px] flex flex-col justify-between border-gray-200 bg-white p-6 text-center">
-                  <div className="flex flex-col items-center w-full space-y-3">
-                    <h3 className="text-lg font-bold text-gray-900 leading-snug text-center">{c.name}</h3>
-
-                    {c.description && (
-                      <p className="text-xs text-gray-600 leading-relaxed line-clamp-3 text-center">
-                        {c.description}
-                      </p>
-                    )}
-
-                    <div className="flex items-center justify-center gap-1.5 text-xs text-gray-500 font-medium">
-                      <Clock className="w-4 h-4 text-emerald-600" />
-                      <span>Duration: {c.duration || 'Flexible'}</span>
-                    </div>
-
-                    {c.features && (
-                      <CourseHighlightsPanel
-                        features={c.features}
-                        title="Course Highlights & Privileges"
-                        maxItems={6}
-                      />
-                    )}
-                  </div>
-
-                  <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-2 mt-4">
-                    <div className="text-left">
-                      <span className="text-[10px] text-gray-400 font-bold uppercase block">Course Fee</span>
-                      <PriceDisplay item={c} size="lg" priceClassName="text-gray-900" />
-                    </div>
-                    <Link href="/register">
-                      <Button size="sm">
-                        Enroll Now
-                        <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-                      </Button>
-                    </Link>
-                  </div>
-                </Card>
-              ))}
-            </div>
+            <CourseCarousel
+              courses={courses}
+              ariaLabel="Academic Courses and Career Programs"
+              ctaText="Enroll Now"
+              maxInitialHighlights={4}
+              priceSize="lg"
+            />
           )}
           </div>
         </div>

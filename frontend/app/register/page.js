@@ -490,6 +490,7 @@ export default function RegisterPage() {
   const [compressingDoc, setCompressingDoc] = useState(false);
   const [showBankDetails, setShowBankDetails] = useState(false);
   const [formResetKey, setFormResetKey] = useState(0);
+  const [preselectedCourseName, setPreselectedCourseName] = useState('');
 
   // Payment institute accounts populated from live API settings
   const [paymentSettings, setPaymentSettings] = useState({
@@ -576,39 +577,63 @@ export default function RegisterPage() {
             ? branchesRes.data
             : Array.isArray(branchesRes) && branchesRes.length > 0
             ? branchesRes
-            : null;
+            : [];
 
-        if (branchList && branchList.length > 0) {
-          setBranches(branchList);
-          setFormData((prev) => ({
-            ...prev,
-            branchId: prev.branchId || String(branchList[0].id),
-          }));
-        } else {
-          setBranches([]);
-          setFormData((prev) => ({
-            ...prev,
-            branchId: '',
-          }));
-        }
+        setBranches(branchList);
 
         // Academic Classes
-        if (classesRes?.data && Array.isArray(classesRes.data) && classesRes.data.length > 0) {
-          const classNames = classesRes.data.map((c) => c.name);
-          setAcademicClasses(classNames);
+        const resolvedClassNames =
+          classesRes?.data && Array.isArray(classesRes.data) && classesRes.data.length > 0
+            ? classesRes.data.map((c) => c.name)
+            : defaultClasses;
+        setAcademicClasses(resolvedClassNames);
+
+        // Courses (real database courses only, honoring optional ?courseId= query parameter)
+        const loadedCourses =
+          coursesRes?.data && Array.isArray(coursesRes.data) && coursesRes.data.length > 0
+            ? coursesRes.data
+            : [];
+        setAllCourses(loadedCourses);
+
+        const urlCourseId =
+          typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('courseId') : null;
+        const requestedCourse = urlCourseId
+          ? loadedCourses.find((c) => String(c.id) === String(urlCourseId))
+          : null;
+
+        if (requestedCourse) {
+          setPreselectedCourseName(requestedCourse.name || '');
+          const requestedBranchId = requestedCourse.branchId
+            ? String(requestedCourse.branchId)
+            : branchList[0]?.id
+            ? String(branchList[0].id)
+            : '';
+          const subjectClassLevel = requestedCourse.subjects?.find(
+            (s) => s.classLevel && s.classLevel.trim() && s.classLevel.toUpperCase() !== 'ALL'
+          )?.classLevel;
+          const requestedClassLevel =
+            requestedCourse.classLevel &&
+            requestedCourse.classLevel.trim() &&
+            requestedCourse.classLevel.toUpperCase() !== 'ALL'
+              ? requestedCourse.classLevel.trim()
+              : subjectClassLevel?.trim() || resolvedClassNames[0] || '';
+          const requestedBatchId = requestedCourse.batches?.[0]?.id
+            ? String(requestedCourse.batches[0].id)
+            : '';
+
           setFormData((prev) => ({
             ...prev,
-            classLevel: prev.classLevel || classNames[0] || '',
+            branchId: requestedBranchId || prev.branchId,
+            classLevel: requestedClassLevel || prev.classLevel,
+            courseId: String(requestedCourse.id),
+            batchId: requestedBatchId,
           }));
         } else {
-          setAcademicClasses(defaultClasses);
-        }
-
-        // Courses (real database courses only)
-        if (coursesRes?.data && Array.isArray(coursesRes.data) && coursesRes.data.length > 0) {
-          setAllCourses(coursesRes.data);
-        } else {
-          setAllCourses([]);
+          setFormData((prev) => ({
+            ...prev,
+            branchId: prev.branchId || (branchList[0]?.id ? String(branchList[0].id) : ''),
+            classLevel: prev.classLevel || resolvedClassNames[0] || '',
+          }));
         }
 
         // Subscription Plans (honors optional ?planId= query parameter from /pricing)
@@ -1360,6 +1385,21 @@ export default function RegisterPage() {
                   </button>
                 ))}
               </div>
+
+              {preselectedCourseName && (
+                <div
+                  data-testid="preselected-course-banner"
+                  className="mb-5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <BookOpen className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+                    <span className="truncate">
+                      Selected Course: <strong className="text-emerald-950">{preselectedCourseName}</strong>
+                    </span>
+                  </div>
+                  <Badge variant="success" size="sm">Auto-Selected</Badge>
+                </div>
+              )}
 
               {errorMsg && (
                 <div className="mb-6 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-center gap-2 animate-fade-in">
