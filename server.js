@@ -56,6 +56,7 @@ const prisma = require('./backend/src/config/database');
 const mysqlPool = require('./db');
 const { applySecurityHeaders, handleSeoAndAiRoutes } = require('./backend/src/utils/seoAndSecurity');
 const { ensurePricingSchema } = require('./backend/src/utils/pricingHelper');
+const { ensureBranchCourseSchema } = require('./backend/src/modules/branches/branchCourse.service');
 
 const listenTarget = hostProvidedPort
   ? /^\d+$/.test(String(hostProvidedPort).trim())
@@ -151,7 +152,7 @@ const nextHandler = nextApp.getRequestHandler();
         }
 
         await prisma.$connect();
-        await ensurePricingSchema();
+        await Promise.all([ensurePricingSchema(), ensureBranchCourseSchema(prisma)]);
         console.log('====================================================');
         console.log(`🎓 LSC ExamHub Unified Server Active on ${listenTarget}`);
         console.log(`🌐 Frontend + API + Uploads serving from same origin`);
