@@ -7,6 +7,7 @@ const prisma = require('../../config/database');
 const { recordAudit } = require('../../services/auditService');
 const { generateBranchRegistrationId } = require('../../utils/idGenerator');
 const { ensureBranchCourseSchema, buildBranchConductedCoursesWhere } = require('./branchCourse.service');
+const { ensureFullSchemaSync } = require('../../utils/schemaSync');
 
 function createHttpError(message, statusCode = 400, code = 'BAD_REQUEST') {
   const err = new Error(message);
@@ -93,7 +94,7 @@ function aggregateStudentCourses(students = []) {
  * Super Admin: List all branches with rich aggregated statistics
  */
 async function listBranches(query = {}, user = null) {
-  await ensureBranchCourseSchema(prisma);
+  await ensureFullSchemaSync(prisma);
   const page = Math.max(1, parseInt(query.page || '1', 10) || 1);
   const limit = Math.min(500, Math.max(1, parseInt(query.limit || '20', 10) || 20));
   const skip = (page - 1) * limit;
@@ -502,6 +503,7 @@ async function createBranch(data, actor, req = null) {
  * Get branch by ID with access control validation
  */
 async function getBranchById(id, user = null) {
+  await ensureFullSchemaSync(prisma);
   let branchId = parseInt(id, 10);
   if (isNaN(branchId)) {
     if (id === 'current' && user) {
@@ -816,7 +818,7 @@ async function getCurrentBranch(user) {
  * Update branch details (Profile, contact, branding, etc.)
  */
 async function updateBranch(id, data, actor, req = null) {
-  await ensureBranchCourseSchema(prisma);
+  await ensureFullSchemaSync(prisma);
   const branchId = parseInt(id, 10);
   const existing = await prisma.branch.findUnique({ where: { id: branchId } });
   if (!existing) {

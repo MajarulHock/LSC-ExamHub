@@ -5,11 +5,13 @@
 const app = require('./app');
 const env = require('./config/env');
 const prisma = require('./config/database');
+const { ensureFullSchemaSync } = require('./utils/schemaSync');
 
 const server = app.listen(env.port, async () => {
   try {
-    // Verify database connectivity
+    // Verify database connectivity and sync additive schema columns
     await prisma.$connect();
+    await ensureFullSchemaSync(prisma);
     console.log(`====================================================`);
     console.log(`🎓 LSC ExamHub Backend Server (Learn Study Center)`);
     console.log(`🚀 API active on: http://localhost:${env.port}${env.apiPrefix}`);

@@ -55,8 +55,7 @@ const apiApp = require('./backend/src/app');
 const prisma = require('./backend/src/config/database');
 const mysqlPool = require('./db');
 const { applySecurityHeaders, handleSeoAndAiRoutes } = require('./backend/src/utils/seoAndSecurity');
-const { ensurePricingSchema } = require('./backend/src/utils/pricingHelper');
-const { ensureBranchCourseSchema } = require('./backend/src/modules/branches/branchCourse.service');
+const { ensureFullSchemaSync } = require('./backend/src/utils/schemaSync');
 
 const listenTarget = hostProvidedPort
   ? /^\d+$/.test(String(hostProvidedPort).trim())
@@ -135,28 +134,22 @@ const nextHandler = nextApp.getRequestHandler();
     // Delegate all frontend routes, SSR dynamic pages, and _next/static assets to Next.js
     serverApp.all('*', (req, res) => nextHandler(req, res));
 
+    // Synchronize additive Prisma tables/columns before serving requests so older MySQL dumps never fail
+    try {
+      await prisma.$connect();
+      await ensureFullSchemaSync(prisma);
+    } catch (preBootErr) {
+      console.warn('⚠️  Startup schema auto-sync check deferred:', preBootErr.message);
+    }
+
     const httpServer = serverApp.listen(listenTarget, async () => {
       try {
-        // If Hostinger attached a fresh empty MySQL DB, push Prisma schema automatically once
-        try {
-          const [tables] = await mysqlPool.query("SHOW TABLES LIKE 'users'");
-          if (Array.isArray(tables) && tables.length === 0) {
-            console.log('⚙️  Empty MySQL database detected — syncing Prisma schema...');
-            execSync('npx --prefix backend prisma db push --skip-generate', {
-              stdio: 'inherit',
-              env: process.env,
-            });
-          }
-        } catch (schemaCheckErr) {
-          console.warn('⚠️  Initial schema check skipped:', schemaCheckErr.message);
-        }
-
         await prisma.$connect();
-        await Promise.all([ensurePricingSchema(), ensureBranchCourseSchema(prisma)]);
+        await ensureFullSchemaSync(prisma);
         console.log('====================================================');
         console.log(`🎓 LSC ExamHub Unified Server Active on ${listenTarget}`);
         console.log(`🌐 Frontend + API + Uploads serving from same origin`);
-        console.log(`🗄️  Database connection verified`);
+        console.log(`🗄️  Database connection & schema verified`);
         console.log('====================================================');
       } catch (dbErr) {
         console.error('❌ Database connection error on startup:', dbErr.message);
