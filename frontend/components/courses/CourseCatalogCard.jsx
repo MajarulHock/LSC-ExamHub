@@ -46,18 +46,12 @@ export default function CourseCatalogCard({
 
         {/* Card Body - Top Aligned so Highlights align across cards; extra space rests at bottom */}
         <div className="p-5 sm:p-6 flex-1 flex flex-col justify-start">
-          {/* Top Metadata Pills */}
+          {/* Top Metadata Pill */}
           <div className="min-h-[30px] flex flex-wrap items-center justify-center gap-2 mb-3">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-[11px] font-bold text-emerald-800 whitespace-nowrap">
               <Clock className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />
               <span>{course.duration || 'Flexible Duration'}</span>
             </span>
-            {course.classLevel && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 whitespace-nowrap">
-                <GraduationCap className="w-3.5 h-3.5 text-slate-600 flex-shrink-0" />
-                <span>{course.classLevel}</span>
-              </span>
-            )}
           </div>
 
           {/* Course Title */}
