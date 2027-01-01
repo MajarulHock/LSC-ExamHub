@@ -175,14 +175,20 @@ export default function CourseCarousel({
         </div>
       )}
 
-      {/* Sliding Snap Track on Mobile -> Centered Wrap Grid on Desktop */}
+      {/* Sliding Snap Track on Mobile -> Equal-Height Responsive Grid on Desktop */}
       <div
         ref={trackRef}
         tabIndex={0}
         role="group"
         aria-label="Course slides"
         data-testid="course-carousel-track"
-        className="flex md:flex-wrap md:justify-center items-stretch gap-4 md:gap-8 overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none overscroll-x-contain pb-3 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus:outline-none touch-manipulation"
+        className={`flex items-stretch gap-4 overflow-x-auto snap-x snap-mandatory overscroll-x-contain pb-3 md:pb-0 md:overflow-visible md:snap-none md:grid md:auto-rows-fr md:gap-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus:outline-none touch-manipulation ${
+          count === 1
+            ? 'md:grid-cols-1 md:max-w-[390px] md:mx-auto'
+            : count === 2
+              ? 'md:grid-cols-2 md:max-w-[820px] md:mx-auto'
+              : 'md:grid-cols-2 lg:grid-cols-3'
+        }`}
       >
         {courses.map((course, idx) => (
           <div
@@ -190,14 +196,13 @@ export default function CourseCarousel({
             role="group"
             aria-roledescription="slide"
             aria-label={`${idx + 1} of ${count}`}
-            className="snap-center flex-shrink-0 w-[85vw] max-w-[340px] sm:w-[340px] md:w-[360px] lg:w-[380px] flex"
+            className="snap-center flex-shrink-0 w-[85vw] max-w-[340px] sm:w-[340px] md:w-full md:max-w-none flex"
           >
             <CourseCatalogCard
               course={course}
               ctaText={ctaText}
               maxInitialHighlights={maxInitialHighlights}
               priceSize={priceSize}
-              className="w-full"
             />
           </div>
         ))}

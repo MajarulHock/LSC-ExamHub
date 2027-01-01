@@ -73,7 +73,7 @@ export default function CourseHighlightsPanel({
             <span className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 mt-0.5 shadow-2xs">
               <Check className="w-2.5 h-2.5 stroke-[3]" />
             </span>
-            <div className="min-w-0 flex-1 break-words">
+            <div className="min-w-0 flex-1 break-words text-justify">
               <HighlightLineText text={item} />
             </div>
           </li>
