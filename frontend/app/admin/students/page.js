@@ -1010,7 +1010,7 @@ export default function AdminStudentsPage() {
               <option value="">All Batches</option>
               {filterBatches.map((b) => (
                 <option key={b.id} value={String(b.id)}>
-                  {b.name}{!courseFilter ? ` (${b.courseName})` : ''}
+                  {b.name}{b.schedule ? ` (${b.schedule})` : ''}{!courseFilter ? ` — ${b.courseName}` : ''}
                 </option>
               ))}
             </select>
@@ -2099,9 +2099,11 @@ export default function AdminStudentsPage() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-xs"
                 >
                   <option value="">No Batch</option>
-                  {(courses.find((c) => String(c.id) === String(editForm.courseId))?.batches || []).map((b) => (
+                  {(courses.find((c) => String(c.id) === String(editForm.courseId))?.batches || [])
+                    .filter((b) => !editForm.branchId || !b.branchId || String(b.branchId) === String(editForm.branchId))
+                    .map((b) => (
                     <option key={b.id} value={String(b.id)}>
-                      {b.name}
+                      {b.name}{b.schedule ? ` — ${b.schedule}` : ''}
                     </option>
                   ))}
                 </select>
@@ -2259,8 +2261,12 @@ export default function AdminStudentsPage() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white"
                   >
                     <option value="">Select Batch (Optional)</option>
-                    {(pickedCourse?.batches || []).map((b) => (
-                      <option key={b.id} value={String(b.id)}>{b.name}</option>
+                    {(pickedCourse?.batches || [])
+                      .filter((b) => !assignModal?.student?.branchId || !b.branchId || String(b.branchId) === String(assignModal.student.branchId))
+                      .map((b) => (
+                      <option key={b.id} value={String(b.id)}>
+                        {b.name}{b.schedule ? ` — ${b.schedule}` : ''}
+                      </option>
                     ))}
                   </select>
                 </div>

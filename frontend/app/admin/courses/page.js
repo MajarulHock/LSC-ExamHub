@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect } from 'react';
 import notify from '../../../lib/notify';
+import Link from 'next/link';
 import api from '../../../lib/api';
 import Card from '../../../components/ui/Card';
 import Badge from '../../../components/ui/Badge';
@@ -18,6 +19,7 @@ import BulkUploadModal from '../../../components/ui/BulkUploadModal';
 import PriceDisplay from '../../../components/ui/PriceDisplay';
 import PricingFieldsGroup from '../../../components/admin/PricingFieldsGroup';
 import BranchGlobalCourseSelectorModal from '../../../components/admin/BranchGlobalCourseSelectorModal';
+import BatchManagerModal from '../../../components/admin/BatchManagerModal';
 import CourseHighlightsPanel from '../../../components/courses/CourseHighlightsPanel';
 import { getInitialPricingFields, buildPricingPayload } from '../../../lib/pricing';
 import { formatFeatureLinesForInput } from '../../../lib/courseFeatures';
@@ -57,6 +59,7 @@ export default function AdminCoursesPage() {
   const COURSES_PER_PAGE = 24;
   const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
   const [globalCoursesModalOpen, setGlobalCoursesModalOpen] = useState(false);
+  const [batchModalCourse, setBatchModalCourse] = useState(null);
 
   const isSuperAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
   const isBranchAdmin = user?.role === 'BRANCH_ADMIN';
@@ -384,6 +387,18 @@ export default function AdminCoursesPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {(isSuperAdmin || isBranchAdmin) && (
+            <Link href="/admin/batches">
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex items-center gap-1.5 border-gray-300 text-gray-800 hover:bg-gray-50"
+              >
+                <Clock className="w-4 h-4 text-emerald-700" />
+                Batches &amp; Timings
+              </Button>
+            </Link>
+          )}
+          {(isSuperAdmin || isBranchAdmin) && (
             <Button
               variant="outline"
               size="sm"
@@ -567,12 +582,48 @@ export default function AdminCoursesPage() {
                       <span className="text-gray-400">Enrolled Students:</span>
                       <span className="font-semibold text-gray-800">{c._count?.students || 0}</span>
                     </div>
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-200/70">
+                      <span className="text-gray-400">Batches &amp; Timings:</span>
+                      <span className="font-semibold text-emerald-800">
+                        {Array.isArray(c.batches) && c.batches.length > 0
+                          ? `${c.batches.length} Active`
+                          : 'None configured'}
+                      </span>
+                    </div>
+                    {Array.isArray(c.batches) && c.batches.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {c.batches.slice(0, 2).map((b) => (
+                          <span
+                            key={b.id}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-[10px] font-semibold text-emerald-900"
+                          >
+                            <Clock className="w-2.5 h-2.5 text-emerald-700" />
+                            {b.name}{b.schedule ? ` (${b.schedule})` : ''}
+                          </span>
+                        ))}
+                        {c.batches.length > 2 && (
+                          <Link href={`/admin/batches?courseId=${c.id}`} className="text-[10px] font-bold text-emerald-700 hover:underline px-1">
+                            +{c.batches.length - 2} more
+                          </Link>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-gray-100 flex items-center justify-between text-xs">
-                  <div className="text-gray-500 text-[11px]">
-                    {c.subjects?.length || 0} Subjects Configured
+                <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span className="text-gray-500">{c.subjects?.length || 0} Subjects</span>
+                    {(isSuperAdmin || isBranchAdmin) && (
+                      <button
+                        type="button"
+                        onClick={() => setBatchModalCourse(c)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold hover:bg-emerald-100 transition-colors"
+                      >
+                        <Plus className="w-3 h-3" />
+                        Batch Time
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1.5">
@@ -974,6 +1025,25 @@ export default function AdminCoursesPage() {
         branches={branches}
         isSuperAdmin={isSuperAdmin}
         allowBranchSwitch={isSuperAdmin}
+        onSaved={loadCourses}
+      />
+
+      <BatchManagerModal
+        isOpen={Boolean(batchModalCourse)}
+        onClose={() => setBatchModalCourse(null)}
+        branches={branches}
+        courses={courses}
+        user={user}
+        defaultBranchId={
+          isSuperAdmin
+            ? batchModalCourse?.branchId
+              ? String(batchModalCourse.branchId)
+              : selectedBranchFilter && selectedBranchFilter !== 'GLOBAL'
+              ? selectedBranchFilter
+              : ''
+            : String(user?.branchId || '')
+        }
+        defaultCourseId={batchModalCourse?.id ? String(batchModalCourse.id) : ''}
         onSaved={loadCourses}
       />
     </div>

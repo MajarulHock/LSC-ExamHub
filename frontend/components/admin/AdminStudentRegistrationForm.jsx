@@ -164,8 +164,31 @@ export default function AdminStudentRegistrationForm({
       setCompressingFiles(false);
     }
   };
-  // 1. Filter courses available strictly at the selected branch level (plus global courses)
+  // Refresh authoritative branch-conducted courses & batches when effectiveBranchId changes
+  const [branchScopedCourses, setBranchScopedCourses] = useState(null);
+  useEffect(() => {
+    let active = true;
+    if (!effectiveBranchId || effectiveBranchId === 'GLOBAL') {
+      setBranchScopedCourses(null);
+      return undefined;
+    }
+    api
+      .get(`/courses?branchId=${encodeURIComponent(effectiveBranchId)}`)
+      .then((res) => {
+        if (!active) return;
+        if (res?.success && Array.isArray(res.data)) {
+          setBranchScopedCourses(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [effectiveBranchId]);
+
+  // 1. Filter courses available strictly at the selected branch level
   const branchLevelCourses = useMemo(() => {
+    if (Array.isArray(branchScopedCourses)) return branchScopedCourses;
     if (!courses || courses.length === 0) return [];
     if (!effectiveBranchId) return courses;
 
@@ -175,7 +198,7 @@ export default function AdminStudentRegistrationForm({
       }
       return true;
     });
-  }, [courses, effectiveBranchId]);
+  }, [branchScopedCourses, courses, effectiveBranchId]);
 
   // 2. Extract offered classes for the branch
   const branchClasses = useMemo(() => {
@@ -242,38 +265,6 @@ export default function AdminStudentRegistrationForm({
     });
   }, [branchLevelCourses, formData.classLevel]);
 
-  // Keep courseId and batchId in sync when applicableCourses change
-  useEffect(() => {
-    if (applicableCourses.length > 0) {
-      const valid = applicableCourses.some((c) => String(c.id) === String(formData.courseId));
-      if (!valid) {
-        const first = applicableCourses[0];
-        const firstBatchId = first.batches?.[0]?.id ? String(first.batches[0].id) : '';
-        setFormData((prev) => ({
-          ...prev,
-          courseId: String(first.id),
-          batchId: firstBatchId,
-        }));
-      }
-    } else if (formData.courseId !== '') {
-      setFormData((prev) => ({
-        ...prev,
-        courseId: '',
-        batchId: '',
-      }));
-    }
-  }, [applicableCourses, formData.courseId, setFormData]);
-
-  // Ensure a default plan is selected when plans load
-  useEffect(() => {
-    if (plans.length > 0 && !plans.some((p) => String(p.id) === String(formData.planId))) {
-      const def = plans.find((p) => p.code === 'PLAN-STANDARD') || plans[0];
-      if (def) {
-        setFormData((prev) => ({ ...prev, planId: String(def.id) }));
-      }
-    }
-  }, [plans, formData.planId, setFormData]);
-
   const selectedCourseObj = useMemo(() => {
     return (
       applicableCourses.find((c) => String(c.id) === String(formData.courseId)) ||
@@ -281,6 +272,49 @@ export default function AdminStudentRegistrationForm({
       null
     );
   }, [applicableCourses, branchLevelCourses, formData.courseId]);
+
+  const branchMatchedBatches = useMemo(() => {
+    const raw = selectedCourseObj?.batches || [];
+    return raw.filter((b) => {
+      if (b.status && b.status !== 'ACTIVE') return false;
+      if (!effectiveBranchId || effectiveBranchId === 'GLOBAL') return true;
+      return !b.branchId || String(b.branchId) === String(effectiveBranchId);
+    });
+  }, [selectedCourseObj, effectiveBranchId]);
+
+  // Keep courseId and batchId in sync when applicableCourses or branch batches change
+  useEffect(() => {
+    if (applicableCourses.length > 0) {
+      const valid = applicableCourses.some((c) => String(c.id) === String(formData.courseId));
+      if (!valid) {
+        const first = applicableCourses[0];
+        const validBatches = (first.batches || []).filter(
+          (b) => (!b.status || b.status === 'ACTIVE') && (!effectiveBranchId || !b.branchId || String(b.branchId) === String(effectiveBranchId))
+        );
+        const firstBatchId = validBatches[0]?.id ? String(validBatches[0].id) : '';
+        setFormData((prev) => ({
+          ...prev,
+          courseId: String(first.id),
+          batchId: firstBatchId,
+        }));
+        return;
+      }
+
+      const batchValid = branchMatchedBatches.some((b) => String(b.id) === String(formData.batchId));
+      if (!batchValid) {
+        const nextBatchId = branchMatchedBatches[0]?.id ? String(branchMatchedBatches[0].id) : '';
+        if (formData.batchId !== nextBatchId) {
+          setFormData((prev) => ({ ...prev, batchId: nextBatchId }));
+        }
+      }
+    } else if (formData.courseId !== '' || formData.batchId !== '') {
+      setFormData((prev) => ({
+        ...prev,
+        courseId: '',
+        batchId: '',
+      }));
+    }
+  }, [applicableCourses, formData.courseId, formData.batchId, effectiveBranchId, branchMatchedBatches, setFormData]);
 
   const selectedPlanObj = useMemo(() => {
     return plans.find((p) => String(p.id) === String(formData.planId)) || plans[0] || null;
@@ -336,9 +370,22 @@ export default function AdminStudentRegistrationForm({
     formData.planBillingType,
   ]);
 
+  // Ensure a default plan is selected when plans load
+  useEffect(() => {
+    if (plans.length > 0 && !plans.some((p) => String(p.id) === String(formData.planId))) {
+      const def = plans.find((p) => p.code === 'PLAN-STANDARD') || plans[0];
+      if (def) {
+        setFormData((prev) => ({ ...prev, planId: String(def.id) }));
+      }
+    }
+  }, [plans, formData.planId, setFormData]);
+
   const handleCourseChange = (newCourseId) => {
     const selected = applicableCourses.find((c) => String(c.id) === String(newCourseId));
-    const firstBatchId = selected?.batches?.[0]?.id ? String(selected.batches[0].id) : '';
+    const validBatches = (selected?.batches || []).filter(
+      (b) => (!b.status || b.status === 'ACTIVE') && (!effectiveBranchId || !b.branchId || String(b.branchId) === String(effectiveBranchId))
+    );
+    const firstBatchId = validBatches[0]?.id ? String(validBatches[0].id) : '';
     setFormData((prev) => ({
       ...prev,
       courseId: newCourseId,
@@ -743,10 +790,10 @@ export default function AdminStudentRegistrationForm({
               onChange={(e) => setFormData({ ...formData, batchId: e.target.value })}
               className="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
-              {selectedCourseObj?.batches?.length > 0 ? (
-                selectedCourseObj.batches.map((b) => (
+              {branchMatchedBatches.length > 0 ? (
+                branchMatchedBatches.map((b) => (
                   <option key={b.id} value={String(b.id)}>
-                    {b.name} ({b.schedule || 'Regular Timing'})
+                    {b.name} — {b.schedule || 'Regular Timing'}{b.instructor ? ` (${b.instructor})` : ''}
                   </option>
                 ))
               ) : (

@@ -35,6 +35,7 @@ import {
   Video,
   Mail,
   Ticket,
+  Clock,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -71,6 +72,7 @@ export default function AdminSidebar({ mobile = false, onClose }) {
         title: 'ACADEMIC & LMS',
         items: [
           { name: 'Branch Courses', href: '/branch-admin/courses', icon: BookOpen },
+          { name: 'Batches & Timings', href: '/admin/batches', icon: Clock },
           { name: 'Academic Targets', href: '/admin/curriculum', icon: Target },
           { name: 'Study Materials', href: '/admin/materials', icon: FileText },
           { name: 'Online Classes', href: '/admin/online-classes', icon: Video },
@@ -136,6 +138,7 @@ export default function AdminSidebar({ mobile = false, onClose }) {
           ...(user?.role !== 'EXAM_CONTROLLER'
             ? [
                 { name: 'Course Management', href: '/admin/courses', icon: BookOpen },
+                { name: 'Batches & Timings', href: '/admin/batches', icon: Clock },
                 { name: 'Academic Targets', href: '/admin/curriculum', icon: Target },
               ]
             : []),

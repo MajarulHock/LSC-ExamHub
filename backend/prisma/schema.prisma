@@ -318,10 +318,16 @@ model Batch {
   id          Int          @id @default(autoincrement())
   courseId    Int
   course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  branchId    Int?
+  branch      Branch?      @relation(fields: [branchId], references: [id], onDelete: SetNull)
   name        String
   code        String       @unique
+  classLevel  String?
   startDate   DateTime?
   endDate     DateTime?
+  startTime   String?
+  endTime     String?
+  daysOfWeek  String?
   schedule    String?
   instructor  String?
   status      EntityStatus @default(ACTIVE)
@@ -333,6 +339,7 @@ model Batch {
   assignments   ExamAssignment[]
   onlineClasses OnlineClass[]
 
+  @@index([branchId, courseId, status])
   @@map("batches")
 }
 
@@ -1394,6 +1401,7 @@ model Branch {
   onlineClasses      OnlineClass[]
   branchRequests     BranchRequest[]
   coupons            Coupon[]
+  batches            Batch[]
   branchGlobalCourses BranchGlobalCourse[]
   subscriptionPlans  SubscriptionPlan[]
 

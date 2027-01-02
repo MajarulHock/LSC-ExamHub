@@ -16,6 +16,7 @@ const {
   ensurePricingSchema,
   parseExtendedPricing,
 } = require('../../utils/pricingHelper');
+const { ensureBatchSchema } = require('./batch.service');
 const {
   ensureBranchCourseSchema,
   buildBranchConductedCoursesWhere,
@@ -32,10 +33,29 @@ const {
  */
 async function getAllCourses(req, res, next) {
   try {
-    await Promise.all([ensurePricingSchema(), ensureBranchCourseSchema()]);
+    await Promise.all([ensurePricingSchema(), ensureBranchCourseSchema(), ensureBatchSchema()]);
     const search = req.query.search ? req.query.search.trim() : '';
     const status = req.query.status || (req.user?.role === 'STUDENT' ? 'ACTIVE' : undefined);
     const classLevel = req.query.classLevel ? req.query.classLevel.trim() : '';
+    const activeBatchBranchId = (() => {
+      if (req.query.conductedByBranchId && !isNaN(parseInt(req.query.conductedByBranchId, 10))) {
+        return parseInt(req.query.conductedByBranchId, 10);
+      }
+      if (req.query.branchId && !isNaN(parseInt(req.query.branchId, 10))) {
+        return parseInt(req.query.branchId, 10);
+      }
+      if (req.user && !['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)) {
+        return req.user.branchId || req.user.studentProfile?.branchId || req.user.teacherProfile?.branchId || null;
+      }
+      return null;
+    })();
+    const batchOnlyActive = !req.user || req.user.role === 'STUDENT';
+    const batchWhere = {
+      ...(batchOnlyActive ? { status: 'ACTIVE' } : {}),
+      ...(activeBatchBranchId
+        ? { OR: [{ branchId: activeBatchBranchId }, { branchId: null }] }
+        : {}),
+    };
 
     let branchFilter = {};
     if (req.query.scope) {
@@ -141,7 +161,24 @@ async function getAllCourses(req, res, next) {
               select: { id: true, name: true, code: true, _count: { select: { chapters: true } } },
             },
             batches: {
-              select: { id: true, name: true, code: true, schedule: true, status: true },
+              where: batchWhere,
+              orderBy: [{ branchId: 'desc' }, { createdAt: 'desc' }],
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                branchId: true,
+                classLevel: true,
+                startTime: true,
+                endTime: true,
+                daysOfWeek: true,
+                schedule: true,
+                instructor: true,
+                startDate: true,
+                endDate: true,
+                status: true,
+                branch: { select: { id: true, name: true, branchCode: true } },
+              },
             },
             branchGlobalCourses: {
               select: { branchId: true },
@@ -180,8 +217,14 @@ async function getAllCourses(req, res, next) {
  */
 async function getCourseById(req, res, next) {
   try {
-    await ensurePricingSchema();
+    await Promise.all([ensurePricingSchema(), ensureBatchSchema()]);
     const courseId = parseInt(req.params.id, 10);
+    const detailBranchId =
+      req.query.branchId && !isNaN(parseInt(req.query.branchId, 10))
+        ? parseInt(req.query.branchId, 10)
+        : req.user && !['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)
+        ? req.user.branchId || req.user.studentProfile?.branchId || null
+        : null;
 
     const course = await prisma.course.findUnique({
       where: { id: courseId },
@@ -206,7 +249,14 @@ async function getCourseById(req, res, next) {
           },
         },
         modules: { orderBy: { sortOrder: 'asc' } },
-        batches: true,
+        batches: {
+          where: {
+            ...(!req.user || req.user.role === 'STUDENT' ? { status: 'ACTIVE' } : {}),
+            ...(detailBranchId ? { OR: [{ branchId: detailBranchId }, { branchId: null }] } : {}),
+          },
+          orderBy: [{ branchId: 'desc' }, { createdAt: 'desc' }],
+          include: { branch: { select: { id: true, name: true, branchCode: true } } },
+        },
         _count: {
           select: { students: true, materials: true, exams: true },
         },
@@ -1106,7 +1156,18 @@ async function enrollCourse(req, res, next) {
     }
 
     // Free course OR 100% / Full-discount coupon -> Instant enrollment!
-    const parsedBatchId = batchId ? parseInt(batchId, 10) : null;
+    const rawBatchId = batchId ? parseInt(batchId, 10) : null;
+    let parsedBatchId = null;
+    if (rawBatchId && !isNaN(rawBatchId)) {
+      const bRow = await prisma.batch.findUnique({ where: { id: rawBatchId } });
+      if (
+        bRow &&
+        bRow.courseId === course.id &&
+        (!bRow.branchId || !req.student.branchId || bRow.branchId === req.student.branchId)
+      ) {
+        parsedBatchId = bRow.id;
+      }
+    }
     const txData = await prisma.$transaction(async (tx) => {
       let paymentRecord = null;
       if (validatedCouponInfo) {

@@ -803,39 +803,6 @@ export default function RegisterPage() {
     });
   }, [branchLevelCourses, formData.classLevel]);
 
-  // Keep selected course and batch in sync when applicable courses change
-  useEffect(() => {
-    if (applicableCourses && applicableCourses.length > 0) {
-      const isCurrentValid = applicableCourses.some((c) => String(c.id) === String(formData.courseId));
-      if (!isCurrentValid) {
-        const first = applicableCourses[0];
-        const firstBatchId = first.batches?.[0]?.id ? String(first.batches[0].id) : '';
-        setFormData((prev) => ({
-          ...prev,
-          courseId: String(first.id),
-          batchId: firstBatchId,
-        }));
-      }
-    } else if (formData.courseId || formData.batchId) {
-      setFormData((prev) => ({
-        ...prev,
-        courseId: '',
-        batchId: '',
-      }));
-    }
-  }, [applicableCourses, formData.courseId]);
-
-  // Handle course dropdown change
-  const handleCourseChange = (selectedCourseId) => {
-    const selected = applicableCourses.find((c) => String(c.id) === String(selectedCourseId));
-    const firstBatchId = selected?.batches?.[0]?.id ? String(selected.batches[0].id) : '';
-    setFormData((prev) => ({
-      ...prev,
-      courseId: selectedCourseId,
-      batchId: firstBatchId,
-    }));
-  };
-
   // Selected entities
   const selectedCourseObj = useMemo(() => {
     return (
@@ -845,6 +812,64 @@ export default function RegisterPage() {
       null
     );
   }, [applicableCourses, branchLevelCourses, formData.courseId]);
+
+  // Filter batches strictly to active batches matching the chosen branch (plus global fallback)
+  const branchMatchedBatches = useMemo(() => {
+    const raw = selectedCourseObj?.batches || [];
+    return raw.filter((b) => {
+      if (b.status && b.status !== 'ACTIVE') return false;
+      if (!formData.branchId) return true;
+      return !b.branchId || String(b.branchId) === String(formData.branchId);
+    });
+  }, [selectedCourseObj, formData.branchId]);
+
+  // Keep selected course and batch in sync when applicable courses OR branch batches change
+  useEffect(() => {
+    if (applicableCourses && applicableCourses.length > 0) {
+      const isCurrentCourseValid = applicableCourses.some((c) => String(c.id) === String(formData.courseId));
+      if (!isCurrentCourseValid) {
+        const first = applicableCourses[0];
+        const validBatches = (first.batches || []).filter(
+          (b) => (!b.status || b.status === 'ACTIVE') && (!formData.branchId || !b.branchId || String(b.branchId) === String(formData.branchId))
+        );
+        const firstBatchId = validBatches[0]?.id ? String(validBatches[0].id) : '';
+        setFormData((prev) => ({
+          ...prev,
+          courseId: String(first.id),
+          batchId: firstBatchId,
+        }));
+        return;
+      }
+
+      const isCurrentBatchValid = branchMatchedBatches.some((b) => String(b.id) === String(formData.batchId));
+      if (!isCurrentBatchValid) {
+        const nextBatchId = branchMatchedBatches[0]?.id ? String(branchMatchedBatches[0].id) : '';
+        if (formData.batchId !== nextBatchId) {
+          setFormData((prev) => ({ ...prev, batchId: nextBatchId }));
+        }
+      }
+    } else if (formData.courseId || formData.batchId) {
+      setFormData((prev) => ({
+        ...prev,
+        courseId: '',
+        batchId: '',
+      }));
+    }
+  }, [applicableCourses, formData.courseId, formData.branchId, formData.batchId, branchMatchedBatches]);
+
+  // Handle course dropdown change
+  const handleCourseChange = (selectedCourseId) => {
+    const selected = applicableCourses.find((c) => String(c.id) === String(selectedCourseId));
+    const validBatches = (selected?.batches || []).filter(
+      (b) => (!b.status || b.status === 'ACTIVE') && (!formData.branchId || !b.branchId || String(b.branchId) === String(formData.branchId))
+    );
+    const firstBatchId = validBatches[0]?.id ? String(validBatches[0].id) : '';
+    setFormData((prev) => ({
+      ...prev,
+      courseId: selectedCourseId,
+      batchId: firstBatchId,
+    }));
+  };
 
   const selectedBranchObj = useMemo(() => {
     return branches.find((b) => String(b.id) === String(formData.branchId)) || branches[0] || null;
@@ -873,8 +898,8 @@ export default function RegisterPage() {
   }, [visiblePlans, formData.planId]);
 
   const selectedBatchObj = useMemo(() => {
-    return selectedCourseObj?.batches?.find((b) => String(b.id) === String(formData.batchId)) || null;
-  }, [selectedCourseObj, formData.batchId]);
+    return branchMatchedBatches.find((b) => String(b.id) === String(formData.batchId)) || null;
+  }, [branchMatchedBatches, formData.batchId]);
 
   const hasSubscriptionPlans = visiblePlans.length > 0;
   const effectiveEnrollmentType = hasSubscriptionPlans ? formData.enrollmentType : 'COURSE_ONLY';
@@ -2068,16 +2093,28 @@ export default function RegisterPage() {
                         onChange={(e) => setFormData({ ...formData, batchId: e.target.value })}
                         className="w-full px-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
                       >
-                        {selectedCourseObj?.batches?.length > 0 ? (
-                          selectedCourseObj.batches.map((b) => (
+                        {branchMatchedBatches.length > 0 ? (
+                          branchMatchedBatches.map((b) => (
                             <option key={b.id} value={String(b.id)}>
-                              {b.name} ({b.schedule || 'Regular Timing'})
+                              {b.name} — {b.schedule || 'Regular Timing'}{b.instructor ? ` (${b.instructor})` : ''}
                             </option>
                           ))
                         ) : (
-                          <option value="">No batch configured yet (Optional)</option>
+                          <option value="">No branch batch configured yet (Optional)</option>
                         )}
                       </select>
+                      {selectedBatchObj?.schedule && (
+                        <div className="px-3 py-2 rounded-lg bg-emerald-50/70 border border-emerald-200 text-[11px] text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold">
+                            Class Timing: <strong>{selectedBatchObj.schedule}</strong>
+                          </span>
+                          {selectedBatchObj.instructor && (
+                            <span className="text-emerald-700 font-medium">
+                              Instructor: {selectedBatchObj.instructor}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <p className="text-[11px] text-gray-500">
                         Choose your primary batch timing preference for classes and teacher interactions.
                       </p>

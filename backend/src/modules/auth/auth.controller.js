@@ -151,7 +151,13 @@ async function register(req, res, next) {
     let batchExists = null;
     if (parsedBatchId) {
       batchExists = await prisma.batch.findUnique({ where: { id: parsedBatchId } });
-      if (batchExists) validBatchId = batchExists.id;
+      if (
+        batchExists &&
+        (!validCourseId || batchExists.courseId === validCourseId) &&
+        (!batchExists.branchId || batchExists.branchId === targetBranchId)
+      ) {
+        validBatchId = batchExists.id;
+      }
     }
 
     // Validate submitted payment amount up front to reject negative or tampered underpayments

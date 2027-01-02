@@ -13,6 +13,7 @@ const { ensurePricingSchema } = require('./pricingHelper');
 const { ensureBranchCourseSchema } = require('../modules/branches/branchCourse.service');
 const { ensureCouponSchema } = require('../modules/coupons/coupon.service');
 const { ensureMaterialBranchSchema } = require('../modules/materials/material.controller');
+const { ensureBatchSchema } = require('../modules/courses/batch.service');
 
 let fullSyncPromise = null;
 
@@ -197,6 +198,7 @@ async function ensureFullSchemaSync(db = defaultPrisma) {
         ensureCouponSchema(),
         ensureMaterialBranchSchema(),
         ensureContactInquiryTable(db),
+        ensureBatchSchema(db),
       ]);
 
       // Step 3: Pure-SQL column patch for any remaining missing columns across ALL Prisma models

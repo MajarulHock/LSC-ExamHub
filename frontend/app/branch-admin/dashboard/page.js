@@ -538,6 +538,16 @@ export default function BranchAdminDashboardPage() {
         </Link>
 
         <Link
+          href="/admin/batches"
+          className="p-3 bg-white border border-gray-200 hover:border-emerald-500 hover:shadow-xs rounded-xl flex items-center gap-2.5 transition-all text-xs font-bold text-gray-800"
+        >
+          <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
+            <Clock className="w-4 h-4" />
+          </div>
+          <span className="truncate">Batches &amp; Timings</span>
+        </Link>
+
+        <Link
           href="/admin/reports"
           className="p-3 bg-white border border-gray-200 hover:border-teal-500 hover:shadow-xs rounded-xl flex items-center gap-2.5 transition-all text-xs font-bold text-gray-800"
         >
@@ -1032,6 +1042,12 @@ export default function BranchAdminDashboardPage() {
               <Plus className="w-3.5 h-3.5" />
               Add Course to Branch
             </Button>
+            <Link href="/admin/batches">
+              <Button variant="outline" size="xs" className="flex items-center gap-1 border-emerald-200 text-emerald-800 hover:bg-emerald-50">
+                <Clock className="w-3.5 h-3.5" />
+                Batches &amp; Timings
+              </Button>
+            </Link>
             <Link href="/branch-admin/courses">
               <Button variant="outline" size="xs" className="flex items-center gap-1">
                 Full Course Catalog <ArrowRight className="w-3.5 h-3.5" />

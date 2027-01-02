@@ -35,6 +35,7 @@ import {
   BarChart3,
   Mail,
   Ticket,
+  Clock,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Badge from '../ui/Badge';
@@ -47,6 +48,7 @@ const SEARCHABLE_MODULES = [
   { name: 'Results & Student Performance', href: '/admin/results', category: 'Results', icon: Award, keywords: 'results score grade marks ranking pass fail' },
   { name: 'Retake Approvals & Requests', href: '/admin/retakes', category: 'Exams', icon: RefreshCw, keywords: 'retake re-exam reset attempts approval' },
   { name: 'Courses & Curriculum Batches', href: '/admin/courses', category: 'Academic', icon: BookOpen, keywords: 'courses batches syllabus curriculum' },
+  { name: 'Batches & Class Timings', href: '/admin/batches', category: 'Academic', icon: Clock, keywords: 'batch timing schedule class shift branch morning evening' },
   { name: 'Student Directory & Admissions', href: '/admin/students', category: 'Students', icon: Users, keywords: 'students admission enrollment candidates verification' },
   { name: 'Student Payments & Fees', href: '/admin/payments', category: 'Finance', icon: CreditCard, keywords: 'payments fee transactions invoice verify receipt' },
   { name: 'Course Coupons & Discounts', href: '/admin/coupons', category: 'Finance', icon: Ticket, keywords: 'coupons discount promo code course percentage fixed offer' },

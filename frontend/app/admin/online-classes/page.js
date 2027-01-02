@@ -161,9 +161,11 @@ export default function AdminOnlineClassesPage() {
 
   const availableBatches = React.useMemo(() => {
     if (!form.courseId) return [];
+    const matchesBranch = (b) =>
+      !form.branchId || form.branchId === 'ALL' || !b.branchId || String(b.branchId) === String(form.branchId);
     if (form.courseId === 'ALL') {
       return branchAvailableCourses.flatMap((c) =>
-        (c.batches || []).map((b) => ({
+        (c.batches || []).filter(matchesBranch).map((b) => ({
           ...b,
           courseId: c.id,
           courseName: c.name,
@@ -171,12 +173,12 @@ export default function AdminOnlineClassesPage() {
       );
     }
     const selectedCourse = branchAvailableCourses.find((c) => String(c.id) === String(form.courseId));
-    return (selectedCourse?.batches || []).map((b) => ({
+    return (selectedCourse?.batches || []).filter(matchesBranch).map((b) => ({
       ...b,
       courseId: selectedCourse.id,
       courseName: selectedCourse.name,
     }));
-  }, [branchAvailableCourses, form.courseId]);
+  }, [branchAvailableCourses, form.courseId, form.branchId]);
 
   const selectedBranchObj = React.useMemo(
     () =>
@@ -740,7 +742,7 @@ export default function AdminOnlineClassesPage() {
                   <option value="ALL">All Batches</option>
                   {availableBatches.map((b) => (
                     <option key={b.id} value={String(b.id)}>
-                      {b.name} ({b.code}){form.courseId === 'ALL' ? ` — ${b.courseName}` : ''}
+                      {b.name} ({b.code}){b.schedule ? ` • ${b.schedule}` : ''}{form.courseId === 'ALL' ? ` — ${b.courseName}` : ''}
                     </option>
                   ))}
                 </select>

@@ -41,6 +41,7 @@ export default function CoursePurchaseModal({ isOpen, onClose, course, onSuccess
   const [transactionId, setTransactionId] = useState('');
   const [paymentProof, setPaymentProof] = useState(null);
   const [proofMeta, setProofMeta] = useState(null);
+  const [selectedBatchId, setSelectedBatchId] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -70,6 +71,10 @@ export default function CoursePurchaseModal({ isOpen, onClose, course, onSuccess
     setProofMeta(null);
     setSubmitError('');
     setShowBankFallback(false);
+    const activeBatches = Array.isArray(course?.batches)
+      ? course.batches.filter((b) => !b.status || b.status === 'ACTIVE')
+      : [];
+    setSelectedBatchId(activeBatches[0]?.id ? String(activeBatches[0].id) : '');
 
     Promise.all([
       api.get('/settings', {}, { bypassCache: true }).catch(() => ({ data: {} })),
@@ -192,6 +197,9 @@ export default function CoursePurchaseModal({ isOpen, onClose, course, onSuccess
     setSubmitting(true);
     try {
       const fd = new FormData();
+      if (selectedBatchId) {
+        fd.append('batchId', selectedBatchId);
+      }
       if (appliedCoupon?.code) {
         fd.append('couponCode', appliedCoupon.code);
       }
@@ -258,6 +266,33 @@ export default function CoursePurchaseModal({ isOpen, onClose, course, onSuccess
             maxItems={4}
           />
         )}
+
+        {/* Branch-Scoped Batch & Class Timing Selector */}
+        {(() => {
+          const activeBatches = Array.isArray(course?.batches)
+            ? course.batches.filter((b) => !b.status || b.status === 'ACTIVE')
+            : [];
+          if (activeBatches.length === 0) return null;
+          return (
+            <div className="p-3 rounded-xl border border-gray-200 bg-gray-50 space-y-1.5">
+              <label htmlFor="purchase-batch-select" className="font-bold text-gray-900 block">
+                Select Batch &amp; Class Timing
+              </label>
+              <select
+                id="purchase-batch-select"
+                value={selectedBatchId}
+                onChange={(e) => setSelectedBatchId(e.target.value)}
+                className="w-full px-3 py-2 min-h-[42px] md:min-h-[36px] text-base md:text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              >
+                {activeBatches.map((b) => (
+                  <option key={b.id} value={String(b.id)}>
+                    {b.name} — {b.schedule || 'Regular Timing'}{b.instructor ? ` (${b.instructor})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          );
+        })()}
 
         {/* Apply Coupon Code Section */}
         {originalPrice > 0 && (

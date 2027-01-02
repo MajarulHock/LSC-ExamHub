@@ -101,7 +101,7 @@ async function getAllStudents(req, res, next) {
           user: { select: { id: true, email: true, status: true } },
           branch: { select: { id: true, name: true, branchCode: true } },
           course: { select: { id: true, name: true, code: true } },
-          batch: { select: { id: true, name: true, code: true } },
+          batch: { select: { id: true, name: true, code: true, schedule: true, startTime: true, endTime: true, daysOfWeek: true, branchId: true } },
           enrollments: {
             where: { status: 'ACTIVE' },
             select: {
@@ -128,7 +128,7 @@ async function getAllStudents(req, res, next) {
             select: { id: true, name: true, code: true, price: true, originalPrice: true, customPriceLabel: true, customPriceAmount: true, showCustomPrice: true },
           },
           batch: {
-            select: { id: true, name: true, code: true },
+            select: { id: true, name: true, code: true, schedule: true, startTime: true, endTime: true, daysOfWeek: true, instructor: true, branchId: true },
           },
           subscriptions: {
             where: { status: { in: ['ACTIVE', 'QUEUED', 'PENDING', 'EXPIRED'] } },
@@ -139,7 +139,7 @@ async function getAllStudents(req, res, next) {
             where: { status: 'ACTIVE' },
             include: {
               course: { select: { id: true, name: true, code: true } },
-              batch: { select: { id: true, name: true, code: true } },
+              batch: { select: { id: true, name: true, code: true, schedule: true, startTime: true, endTime: true, daysOfWeek: true, branchId: true } },
             },
           },
           payments: {
@@ -1200,7 +1200,7 @@ async function updateStudent(req, res, next) {
           user: { select: { id: true, email: true, status: true } },
           branch: { select: { id: true, name: true, branchCode: true } },
           course: { select: { id: true, name: true, code: true } },
-          batch: { select: { id: true, name: true, code: true } },
+          batch: { select: { id: true, name: true, code: true, schedule: true, startTime: true, endTime: true, daysOfWeek: true, branchId: true } },
         },
       });
 
