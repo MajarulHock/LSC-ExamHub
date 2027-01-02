@@ -21,7 +21,7 @@ const {
   buildBranchConductedCoursesWhere,
   isCourseAllowedForBranch,
 } = require('../branches/branchCourse.service');
-const { getOrSet } = require('../../utils/cacheService');
+const { getOrSet, invalidateNamespace } = require('../../utils/cacheService');
 
 /**
  * Get all courses
@@ -343,6 +343,8 @@ async function createCourse(req, res, next) {
       afterState: course,
       req,
     });
+
+    await Promise.allSettled([invalidateNamespace('courses'), invalidateNamespace('branches')]);
 
     return res.status(201).json({
       success: true,
@@ -689,6 +691,8 @@ async function createSubject(req, res, next) {
       },
     });
 
+    await Promise.allSettled([invalidateNamespace('courses'), invalidateNamespace('branches')]);
+
     return res.status(201).json({
       success: true,
       message: 'Subject added successfully.',
@@ -722,6 +726,8 @@ async function createChapter(req, res, next) {
         status: 'ACTIVE',
       },
     });
+
+    await Promise.allSettled([invalidateNamespace('courses'), invalidateNamespace('branches')]);
 
     return res.status(201).json({
       success: true,
@@ -759,6 +765,8 @@ async function createBatch(req, res, next) {
         status: 'ACTIVE',
       },
     });
+
+    await Promise.allSettled([invalidateNamespace('courses'), invalidateNamespace('branches')]);
 
     return res.status(201).json({
       success: true,
@@ -1048,6 +1056,8 @@ async function enrollCourse(req, res, next) {
         },
         req,
       });
+
+      await Promise.allSettled([invalidateNamespace('courses'), invalidateNamespace('branches')]);
 
       return res.status(201).json({
         success: true,

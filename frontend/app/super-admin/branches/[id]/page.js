@@ -46,6 +46,7 @@ import api from '../../../../lib/api';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSiteConfig } from '../../../../context/SiteConfigContext';
 import { downloadBranchCertificatePdf, printBranchCertificateHtml } from '../../../../lib/branchCertificate';
+import { formatFeatureLinesForInput } from '../../../../lib/courseFeatures';
 import Card from '../../../../components/ui/Card';
 import Badge from '../../../../components/ui/Badge';
 import Button from '../../../../components/ui/Button';
@@ -111,9 +112,11 @@ export default function SuperAdminBranchDetailPage() {
   const [courseForm, setCourseForm] = useState({
     name: '',
     code: '',
+    classLevel: '',
     duration: '6 Months',
     price: '1999',
     description: '',
+    features: '',
     status: 'ACTIVE',
   });
 
@@ -280,9 +283,11 @@ export default function SuperAdminBranchDetailPage() {
     setCourseForm({
       name: '',
       code: '',
+      classLevel: '',
       duration: '6 Months',
       price: '1999',
       description: '',
+      features: '',
       status: 'ACTIVE',
     });
     setAddCourseModalOpen(true);
@@ -295,9 +300,11 @@ export default function SuperAdminBranchDetailPage() {
       const payload = {
         name: courseForm.name.trim(),
         code: courseForm.code.trim().toUpperCase(),
+        classLevel: courseForm.classLevel ? courseForm.classLevel.trim() : null,
         duration: courseForm.duration,
         price: courseForm.price,
         description: courseForm.description,
+        features: courseForm.features,
         status: courseForm.status,
         scope: 'BRANCH',
         branchId: parseInt(branchId, 10),
@@ -308,9 +315,11 @@ export default function SuperAdminBranchDetailPage() {
         setCourseForm({
           name: '',
           code: '',
+          classLevel: '',
           duration: '6 Months',
           price: '1999',
           description: '',
+          features: '',
           status: 'ACTIVE',
         });
         await loadBranchDetails();
@@ -327,9 +336,11 @@ export default function SuperAdminBranchDetailPage() {
       id: course.id,
       name: course.name || course.title,
       code: course.code,
+      classLevel: course.classLevel || '',
       duration: course.duration || '6 Months',
       price: course.price ? String(course.price) : '0',
       description: course.description || '',
+      features: formatFeatureLinesForInput(course.features),
       status: course.status || 'ACTIVE',
     });
   };
@@ -342,9 +353,11 @@ export default function SuperAdminBranchDetailPage() {
       const payload = {
         name: editingCourse.name.trim(),
         code: editingCourse.code.trim().toUpperCase(),
+        classLevel: editingCourse.classLevel ? editingCourse.classLevel.trim() : null,
         duration: editingCourse.duration,
         price: editingCourse.price,
         description: editingCourse.description,
+        features: editingCourse.features,
         status: editingCourse.status,
       };
       const res = await api.put(`/courses/${editingCourse.id}`, payload);
@@ -1298,6 +1311,19 @@ export default function SuperAdminBranchDetailPage() {
               />
             </div>
 
+            <div>
+              <label className="block text-gray-700 font-bold mb-1">
+                Course Highlights (One per line)
+              </label>
+              <textarea
+                rows={4}
+                placeholder={'Class 11 & 12 Focus: Complete syllabus coverage.\nFundamentals First: Strong basics for faster understanding.'}
+                value={courseForm.features || ''}
+                onChange={(e) => setCourseForm({ ...courseForm, features: e.target.value })}
+                className="w-full p-2.5 rounded-lg border border-gray-300 text-base md:text-xs font-mono focus:ring-1 focus:ring-emerald-600"
+              />
+            </div>
+
             <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
               <Button variant="outline" size="sm" onClick={() => setAddCourseModalOpen(false)}>
                 Cancel
@@ -1366,6 +1392,19 @@ export default function SuperAdminBranchDetailPage() {
                 value={editingCourse.description}
                 onChange={(e) => setEditingCourse({ ...editingCourse, description: e.target.value })}
                 className="w-full p-2.5 rounded-lg border border-gray-300 text-xs focus:ring-1 focus:ring-emerald-600"
+              />
+            </div>
+
+            <div>
+              <label className="block text-gray-700 font-bold mb-1">
+                Course Highlights (One per line)
+              </label>
+              <textarea
+                rows={4}
+                placeholder={'Class 11 & 12 Focus: Complete syllabus coverage.\nFundamentals First: Strong basics for faster understanding.'}
+                value={editingCourse.features || ''}
+                onChange={(e) => setEditingCourse({ ...editingCourse, features: e.target.value })}
+                className="w-full p-2.5 rounded-lg border border-gray-300 text-base md:text-xs font-mono focus:ring-1 focus:ring-emerald-600"
               />
             </div>
 

@@ -188,6 +188,14 @@ app.use(
   })
 );
 
+// Prevent browser/CDN HTTP caching of dynamic authenticated or live API responses
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+});
+
 // General rate limiter
 app.use('/api', generalLimiter);
 

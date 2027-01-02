@@ -149,6 +149,7 @@ class ApiClient {
     }
 
     const config = {
+      cache: options.cache || 'no-store',
       ...options,
       headers,
       credentials: 'include', // Include HttpOnly cookies

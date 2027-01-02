@@ -76,7 +76,7 @@ export default function AdminDashboard() {
       return;
     }
     try {
-      const res = await api.get('/performance/admin');
+      const res = await api.get('/performance/admin', {}, { bypassCache: true });
       if (res.success && res.data) {
         setData(res.data);
         if (Array.isArray(res.data.pendingNotifications)) {
@@ -125,7 +125,7 @@ export default function AdminDashboard() {
     }
     try {
       if (!silent) setLiveLoading(true);
-      const res = await api.get('/exams/live/active-overview');
+      const res = await api.get('/exams/live/active-overview', {}, { bypassCache: true });
       if (res.success && res.data) {
         setLiveOverview(res.data);
       }
@@ -145,13 +145,28 @@ export default function AdminDashboard() {
     loadStats();
     loadLiveOverview(false);
 
-    if (!canViewLiveMonitor) return undefined;
-    const interval = setInterval(() => {
+    const refreshAll = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      loadLiveOverview(true);
-    }, 15000);
-    return () => clearInterval(interval);
-  }, [user?.role]);
+      loadStats();
+      if (canViewLiveMonitor) loadLiveOverview(true);
+    };
+    const refreshOnAuth = () => {
+      loadStats();
+      if (canViewLiveMonitor) loadLiveOverview(false);
+    };
+
+    const interval = setInterval(refreshAll, 15000);
+    window.addEventListener('lsc:auth-changed', refreshOnAuth);
+    window.addEventListener('focus', refreshAll);
+    document.addEventListener('visibilitychange', refreshAll);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('lsc:auth-changed', refreshOnAuth);
+      window.removeEventListener('focus', refreshAll);
+      document.removeEventListener('visibilitychange', refreshAll);
+    };
+  }, [user?.id, user?.role]);
 
   const handleSeedSimulation = async () => {
     try {

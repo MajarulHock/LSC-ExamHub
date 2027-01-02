@@ -47,6 +47,7 @@ import PriceDisplay from '../../../components/ui/PriceDisplay';
 import PricingFieldsGroup from '../../../components/admin/PricingFieldsGroup';
 import BranchGlobalCourseSelectorModal from '../../../components/admin/BranchGlobalCourseSelectorModal';
 import { getInitialPricingFields, buildPricingPayload } from '../../../lib/pricing';
+import { formatFeatureLinesForInput } from '../../../lib/courseFeatures';
 import Modal from '../../../components/ui/Modal';
 import DeleteConfirmModal from '../../../components/ui/DeleteConfirmModal';
 import BulkUploadModal from '../../../components/ui/BulkUploadModal';
@@ -81,20 +82,22 @@ export default function BranchAdminDashboardPage() {
   const [courseForm, setCourseForm] = useState({
     name: '',
     code: '',
+    classLevel: '',
     duration: '6 Months',
     ...getInitialPricingFields(null, '1999'),
     description: '',
+    features: '',
     status: 'ACTIVE',
   });
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [resBranch, resPosts, resCourses, resPending] = await Promise.allSettled([
-        api.get('/branches/current'),
-        api.get('/posts?limit=5'),
-        api.get('/courses'),
-        api.get('/students/pending'),
+        api.get('/branches/current', {}, { bypassCache: true }),
+        api.get('/posts?limit=5', {}, { bypassCache: true }),
+        api.get('/courses', {}, { bypassCache: true }),
+        api.get('/students/pending', {}, { bypassCache: true }),
       ]);
 
       let branchInfo = null;
@@ -122,9 +125,9 @@ export default function BranchAdminDashboardPage() {
     } catch (err) {
       console.error('Failed to load branch admin dashboard:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [user]);
+  }, [user?.id, user?.branchId]);
 
   const handleQuickApproveStudent = async (student) => {
     if (!student?.id) return;
@@ -144,16 +147,36 @@ export default function BranchAdminDashboardPage() {
   };
 
   useEffect(() => {
-    loadDashboard();
+    loadDashboard({ silent: false });
+
+    const refreshSilent = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      loadDashboard({ silent: true });
+    };
+    const refreshOnAuth = () => loadDashboard({ silent: false });
+
+    const interval = setInterval(refreshSilent, 15000);
+    window.addEventListener('lsc:auth-changed', refreshOnAuth);
+    window.addEventListener('focus', refreshSilent);
+    document.addEventListener('visibilitychange', refreshSilent);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('lsc:auth-changed', refreshOnAuth);
+      window.removeEventListener('focus', refreshSilent);
+      document.removeEventListener('visibilitychange', refreshSilent);
+    };
   }, [loadDashboard]);
 
   const handleOpenCreateCourse = () => {
     setCourseForm({
       name: '',
       code: '',
+      classLevel: '',
       duration: '6 Months',
       ...getInitialPricingFields(null, '1999'),
       description: '',
+      features: '',
       status: 'ACTIVE',
     });
     setShowCreateCourseModal(true);
@@ -171,9 +194,11 @@ export default function BranchAdminDashboardPage() {
       const payload = {
         name: courseForm.name.trim(),
         code: courseForm.code.trim().toUpperCase(),
+        classLevel: courseForm.classLevel ? courseForm.classLevel.trim() : null,
         duration: courseForm.duration,
         ...pricingCheck.payload,
         description: courseForm.description,
+        features: courseForm.features,
         status: courseForm.status,
         scope: 'BRANCH',
         branchId: user?.branchId || data?.branch?.id,
@@ -184,12 +209,14 @@ export default function BranchAdminDashboardPage() {
         setCourseForm({
           name: '',
           code: '',
+          classLevel: '',
           duration: '6 Months',
           ...getInitialPricingFields(null, '1999'),
           description: '',
+          features: '',
           status: 'ACTIVE',
         });
-        await loadDashboard();
+        await loadDashboard({ silent: true });
       }
     } catch (err) {
       notify(err.message || 'Failed to create course for branch.');
@@ -203,9 +230,11 @@ export default function BranchAdminDashboardPage() {
       id: course.id,
       name: course.name,
       code: course.code,
+      classLevel: course.classLevel || '',
       duration: course.duration || '6 Months',
       ...getInitialPricingFields(course, '0'),
       description: course.description || '',
+      features: formatFeatureLinesForInput(course.features),
       status: course.status || 'ACTIVE',
     });
   };
@@ -223,15 +252,17 @@ export default function BranchAdminDashboardPage() {
       const payload = {
         name: editingCourse.name.trim(),
         code: editingCourse.code.trim().toUpperCase(),
+        classLevel: editingCourse.classLevel ? editingCourse.classLevel.trim() : null,
         duration: editingCourse.duration,
         ...pricingCheck.payload,
         description: editingCourse.description,
+        features: editingCourse.features,
         status: editingCourse.status,
       };
       const res = await api.put(`/courses/${editingCourse.id}`, payload);
       if (res.success) {
         setEditingCourse(null);
-        await loadDashboard();
+        await loadDashboard({ silent: true });
       }
     } catch (err) {
       notify(err.message || 'Failed to update course.');
@@ -722,7 +753,12 @@ export default function BranchAdminDashboardPage() {
                   <BookOpen className="w-4 h-4" />
                 </span>
               </div>
-              <p className="text-3xl font-black text-teal-700 mt-2">{courses.length}</p>
+              <p className="text-3xl font-black text-teal-700 mt-2">
+                {metrics.courses ?? (courses.length + conductedGlobalCourses.length)}
+              </p>
+              <p className="text-[11px] text-gray-500 mt-0.5">
+                {courses.length} Branch • {conductedGlobalCourses.length} Global
+              </p>
             </div>
             <div className="flex items-center justify-between gap-2 mt-2 text-xs">
               <button
@@ -1212,16 +1248,24 @@ export default function BranchAdminDashboardPage() {
               />
             </div>
 
-            <div>
-              <label className="block text-gray-700 font-bold mb-1">Status</label>
-              <select
-                value={courseForm.status}
-                onChange={(e) => setCourseForm({ ...courseForm, status: e.target.value })}
-                className="w-full p-2.5 rounded-lg border border-gray-300 text-xs focus:ring-1 focus:ring-emerald-600"
-              >
-                <option value="ACTIVE">ACTIVE (Published)</option>
-                <option value="INACTIVE">INACTIVE (Hidden)</option>
-              </select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Target Class / Level (Optional)"
+                placeholder="e.g. Class 12 or ALL"
+                value={courseForm.classLevel || ''}
+                onChange={(e) => setCourseForm({ ...courseForm, classLevel: e.target.value })}
+              />
+              <div>
+                <label className="block text-gray-700 font-bold mb-1">Status</label>
+                <select
+                  value={courseForm.status}
+                  onChange={(e) => setCourseForm({ ...courseForm, status: e.target.value })}
+                  className="w-full p-2.5 rounded-lg border border-gray-300 text-xs focus:ring-1 focus:ring-emerald-600"
+                >
+                  <option value="ACTIVE">ACTIVE (Published)</option>
+                  <option value="INACTIVE">INACTIVE (Hidden)</option>
+                </select>
+              </div>
             </div>
 
             <PricingFieldsGroup
@@ -1244,6 +1288,23 @@ export default function BranchAdminDashboardPage() {
                 onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })}
                 className="w-full p-2.5 rounded-lg border border-gray-300 text-xs focus:ring-1 focus:ring-emerald-600"
               />
+            </div>
+
+            <div>
+              <label className="block text-gray-700 font-bold mb-1">
+                Course Highlights (One per line)
+              </label>
+              <textarea
+                rows={4}
+                data-testid="branch-course-highlights-input"
+                placeholder={'Class 11 & 12 Focus: Complete syllabus coverage.\nFundamentals First: Strong basics for faster understanding.\nLive Classes: Interactive, real-time learning with doubt clearing.'}
+                value={courseForm.features || ''}
+                onChange={(e) => setCourseForm({ ...courseForm, features: e.target.value })}
+                className="w-full p-2.5 rounded-lg border border-gray-300 text-base md:text-xs font-mono focus:ring-1 focus:ring-emerald-600"
+              />
+              <p className="text-[10px] text-gray-400 mt-1">
+                Each line appears inside the Course Highlights panel on the public catalog and enrollment cards.
+              </p>
             </div>
 
             <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
@@ -1288,16 +1349,24 @@ export default function BranchAdminDashboardPage() {
               />
             </div>
 
-            <div>
-              <label className="block text-gray-700 font-bold mb-1">Status</label>
-              <select
-                value={editingCourse.status}
-                onChange={(e) => setEditingCourse({ ...editingCourse, status: e.target.value })}
-                className="w-full p-2.5 rounded-lg border border-gray-300 text-xs focus:ring-1 focus:ring-emerald-600"
-              >
-                <option value="ACTIVE">ACTIVE (Published)</option>
-                <option value="INACTIVE">INACTIVE (Hidden)</option>
-              </select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Target Class / Level (Optional)"
+                placeholder="e.g. Class 12 or ALL"
+                value={editingCourse.classLevel || ''}
+                onChange={(e) => setEditingCourse({ ...editingCourse, classLevel: e.target.value })}
+              />
+              <div>
+                <label className="block text-gray-700 font-bold mb-1">Status</label>
+                <select
+                  value={editingCourse.status}
+                  onChange={(e) => setEditingCourse({ ...editingCourse, status: e.target.value })}
+                  className="w-full p-2.5 rounded-lg border border-gray-300 text-xs focus:ring-1 focus:ring-emerald-600"
+                >
+                  <option value="ACTIVE">ACTIVE (Published)</option>
+                  <option value="INACTIVE">INACTIVE (Hidden)</option>
+                </select>
+              </div>
             </div>
 
             <PricingFieldsGroup
@@ -1314,6 +1383,23 @@ export default function BranchAdminDashboardPage() {
                 onChange={(e) => setEditingCourse({ ...editingCourse, description: e.target.value })}
                 className="w-full p-2.5 rounded-lg border border-gray-300 text-xs focus:ring-1 focus:ring-emerald-600"
               />
+            </div>
+
+            <div>
+              <label className="block text-gray-700 font-bold mb-1">
+                Course Highlights (One per line)
+              </label>
+              <textarea
+                rows={4}
+                data-testid="branch-edit-course-highlights-input"
+                placeholder={'Class 11 & 12 Focus: Complete syllabus coverage.\nFundamentals First: Strong basics for faster understanding.'}
+                value={editingCourse.features || ''}
+                onChange={(e) => setEditingCourse({ ...editingCourse, features: e.target.value })}
+                className="w-full p-2.5 rounded-lg border border-gray-300 text-base md:text-xs font-mono focus:ring-1 focus:ring-emerald-600"
+              />
+              <p className="text-[10px] text-gray-400 mt-1">
+                Each line appears inside the Course Highlights panel on the frontend.
+              </p>
             </div>
 
             <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">

@@ -254,6 +254,7 @@ export function AuthProvider({ children }) {
         // Allow smooth animation playback (~750ms)
         await new Promise((resolve) => setTimeout(resolve, 750));
 
+        api.invalidateCache();
         api.setToken(res.data.accessToken);
         api.setUser(res.data.user);
         setUser(res.data.user);
@@ -327,6 +328,7 @@ export function AuthProvider({ children }) {
     } catch (e) {
       // ignore
     } finally {
+      api.invalidateCache();
       api.setToken(null);
       api.setUser(null);
       setUser(null);

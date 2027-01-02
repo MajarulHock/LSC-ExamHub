@@ -51,15 +51,16 @@ export default function StudentDashboard() {
       router.prefetch('/student/results');
       router.prefetch('/student/courses');
     }, 1200);
-    async function loadDashboardData() {
+    let active = true;
+    async function loadDashboardData({ silent = false } = {}) {
       try {
         const [examsRes, subRes, perfRes, matRes] = await Promise.all([
-          api.get('/exams').catch(() => ({ data: [] })),
-          api.get('/subscriptions/my-subscription').catch(() => ({ data: {} })),
-          api.get('/performance/student').catch(() => ({ data: {} })),
-          api.get('/materials?limit=4').catch(() => ({ data: [] })),
+          api.get('/exams', {}, { bypassCache: true }).catch(() => ({ data: [] })),
+          api.get('/subscriptions/my-subscription', {}, { bypassCache: true }).catch(() => ({ data: {} })),
+          api.get('/performance/student', {}, { bypassCache: true }).catch(() => ({ data: {} })),
+          api.get('/materials?limit=4', {}, { bypassCache: true }).catch(() => ({ data: [] })),
         ]);
-
+        if (!active) return;
         if (Array.isArray(examsRes?.data)) setExams(examsRes.data);
         if (subRes?.data) setSubscription(subRes.data);
         if (perfRes?.data) setPerformance(perfRes.data);
@@ -67,13 +68,31 @@ export default function StudentDashboard() {
       } catch (err) {
         console.error('Error loading student dashboard:', err);
       } finally {
-        setLoading(false);
+        if (active && !silent) setLoading(false);
       }
     }
 
-    loadDashboardData();
-    return () => clearTimeout(prefetchTimer);
-  }, []);
+    loadDashboardData({ silent: false });
+    const refreshSilent = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      loadDashboardData({ silent: true });
+    };
+    const refreshOnAuth = () => loadDashboardData({ silent: false });
+
+    const interval = setInterval(refreshSilent, 20000);
+    window.addEventListener('lsc:auth-changed', refreshOnAuth);
+    window.addEventListener('focus', refreshSilent);
+    document.addEventListener('visibilitychange', refreshSilent);
+
+    return () => {
+      active = false;
+      clearTimeout(prefetchTimer);
+      clearInterval(interval);
+      window.removeEventListener('lsc:auth-changed', refreshOnAuth);
+      window.removeEventListener('focus', refreshSilent);
+      document.removeEventListener('visibilitychange', refreshSilent);
+    };
+  }, [user?.id]);
 
   const copyTempId = () => {
     if (subscription?.tempSubscriptionId) {

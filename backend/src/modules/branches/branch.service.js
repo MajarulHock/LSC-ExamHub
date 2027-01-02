@@ -1373,6 +1373,8 @@ async function getBranchDashboardMetrics(branchId, user = null) {
     throw createHttpError('Branch not found.', 404, 'BRANCH_NOT_FOUND');
   }
 
+  const branchCourseScope = await buildBranchConductedCoursesWhere(prisma, bId);
+
   const now = new Date();
   try {
     await prisma.$transaction([
@@ -1398,8 +1400,11 @@ async function getBranchDashboardMetrics(branchId, user = null) {
     totalStudents,
     activeStudents,
     pendingStudents,
-    totalTeachers,
-    totalControllers,
+    teacherUserRows,
+    teacherProfileRows,
+    teacherAssignRows,
+    controllerUserRows,
+    controllerAssignRows,
     totalStaff,
     totalCourses,
     activeExams,
@@ -1420,30 +1425,61 @@ async function getBranchDashboardMetrics(branchId, user = null) {
     prisma.studentProfile.count({ where: { branchId: bId } }),
     prisma.studentProfile.count({ where: { branchId: bId, approvalStatus: 'ACTIVE' } }),
     prisma.studentProfile.count({ where: { branchId: bId, approvalStatus: 'PENDING' } }),
-    prisma.user.count({ where: { branchId: bId, role: 'TEACHER' } }),
-    prisma.user.count({ where: { branchId: bId, role: 'EXAM_CONTROLLER' } }),
+    prisma.user.findMany({ where: { branchId: bId, role: 'TEACHER' }, select: { id: true } }),
+    prisma.teacherProfile.findMany({ where: { branchId: bId }, select: { id: true, userId: true } }),
+    prisma.teacherBranchAssignment.findMany({
+      where: { branchId: bId },
+      select: { teacherId: true, teacher: { select: { userId: true } } },
+    }),
+    prisma.user.findMany({ where: { branchId: bId, role: 'EXAM_CONTROLLER' }, select: { id: true } }),
+    prisma.examControllerAssignment.findMany({
+      where: { exam: { branchId: bId } },
+      select: { controllerId: true },
+    }),
     prisma.user.count({ where: { branchId: bId, role: 'BRANCH_STAFF' } }),
     prisma.course.count({
       where: {
-        OR: [{ scope: 'GLOBAL' }, { branchId: bId }],
+        status: { not: 'ARCHIVED' },
+        ...branchCourseScope.prismaWhere,
       },
     }),
     prisma.exam.count({
       where: {
         status: 'LIVE',
-        OR: [{ scope: 'GLOBAL' }, { branchId: bId }],
+        OR: [
+          { branchId: bId },
+          ...(branchCourseScope.assignedGlobalCourseIds.length > 0 && branchCourseScope.isRestricted
+            ? [{ scope: 'GLOBAL', courseId: { in: branchCourseScope.assignedGlobalCourseIds } }]
+            : branchCourseScope.isRestricted
+            ? []
+            : [{ scope: 'GLOBAL' }]),
+        ],
       },
     }),
     prisma.exam.count({
       where: {
         status: 'SCHEDULED',
-        OR: [{ scope: 'GLOBAL' }, { branchId: bId }],
+        OR: [
+          { branchId: bId },
+          ...(branchCourseScope.assignedGlobalCourseIds.length > 0 && branchCourseScope.isRestricted
+            ? [{ scope: 'GLOBAL', courseId: { in: branchCourseScope.assignedGlobalCourseIds } }]
+            : branchCourseScope.isRestricted
+            ? []
+            : [{ scope: 'GLOBAL' }]),
+        ],
       },
     }),
     prisma.exam.count({
       where: {
         status: { in: ['ENDED', 'PUBLISHED'] },
-        OR: [{ scope: 'GLOBAL' }, { branchId: bId }],
+        OR: [
+          { branchId: bId },
+          ...(branchCourseScope.assignedGlobalCourseIds.length > 0 && branchCourseScope.isRestricted
+            ? [{ scope: 'GLOBAL', courseId: { in: branchCourseScope.assignedGlobalCourseIds } }]
+            : branchCourseScope.isRestricted
+            ? []
+            : [{ scope: 'GLOBAL' }]),
+        ],
       },
     }),
     prisma.payment.count({
@@ -1534,6 +1570,17 @@ async function getBranchDashboardMetrics(branchId, user = null) {
       },
     }),
   ]);
+
+  const teacherIdSet = new Set();
+  teacherUserRows.forEach((u) => teacherIdSet.add(`u:${u.id}`));
+  teacherProfileRows.forEach((t) => teacherIdSet.add(t.userId ? `u:${t.userId}` : `tp:${t.id}`));
+  teacherAssignRows.forEach((ta) => teacherIdSet.add(ta.teacher?.userId ? `u:${ta.teacher.userId}` : `tp:${ta.teacherId}`));
+  const totalTeachers = teacherIdSet.size;
+
+  const controllerIdSet = new Set();
+  controllerUserRows.forEach((c) => controllerIdSet.add(c.id));
+  controllerAssignRows.forEach((ca) => { if (ca.controllerId) controllerIdSet.add(ca.controllerId); });
+  const totalControllers = controllerIdSet.size;
 
   // Compute performance summary
   let passCount = 0;

@@ -145,39 +145,52 @@ function getCacheStats() {
   };
 }
 
+function collectNamespacesForPath(rawUrl) {
+  const p = String(rawUrl || '').toLowerCase();
+  const toInvalidate = new Set();
+
+  if (p.includes('/branches') || p.includes('/auth/register') || p.includes('/students') || p.includes('/users') || p.includes('/courses') || p.includes('/exams')) {
+    toInvalidate.add('branches');
+  }
+  if (p.includes('/courses') || p.includes('/branches') || p.includes('/curriculum')) {
+    toInvalidate.add('courses');
+    toInvalidate.add('curriculum');
+  }
+  if (p.includes('/subscription') || p.includes('/plans') || p.includes('/coupons')) {
+    toInvalidate.add('plans');
+  }
+  if (p.includes('/settings')) {
+    toInvalidate.add('settings');
+  }
+  return toInvalidate;
+}
+
 /**
  * Automatic mutation cache invalidation middleware:
- * Any successful POST/PUT/PATCH/DELETE immediately invalidates matching read caches
- * so updated counts, prices, and entities appear without stale reads.
+ * Any successful POST/PUT/PATCH/DELETE synchronously clears matching local cache
+ * and bumps Redis versions BEFORE sending response bytes so follow-up GETs never see stale reads.
  */
 function cacheInvalidationMiddleware(req, res, next) {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
     return next();
   }
 
-  res.on('finish', () => {
-    if (res.statusCode >= 400) return;
-    const p = String(req.originalUrl || req.url || '').toLowerCase();
-    const toInvalidate = new Set();
-
-    if (p.includes('/branches') || p.includes('/auth/register') || p.includes('/students') || p.includes('/users') || p.includes('/courses') || p.includes('/exams')) {
-      toInvalidate.add('branches');
-    }
-    if (p.includes('/courses') || p.includes('/branches') || p.includes('/curriculum')) {
-      toInvalidate.add('courses');
-      toInvalidate.add('curriculum');
-    }
-    if (p.includes('/subscription') || p.includes('/plans') || p.includes('/coupons')) {
-      toInvalidate.add('plans');
-    }
-    if (p.includes('/settings')) {
-      toInvalidate.add('settings');
-    }
-
-    for (const ns of toInvalidate) {
+  let invalidated = false;
+  const runInvalidation = () => {
+    if (invalidated || res.statusCode >= 400) return;
+    invalidated = true;
+    const targets = collectNamespacesForPath(req.originalUrl || req.url);
+    for (const ns of targets) {
       invalidateNamespace(ns).catch(() => {});
     }
-  });
+  };
+
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    runInvalidation();
+    return origJson(body);
+  };
+  res.on('finish', runInvalidation);
 
   return next();
 }
