@@ -43,6 +43,7 @@ export default function AdminPaymentsPage() {
   const [branches, setBranches] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
+  const [branchRecord, setBranchRecord] = useState(null);
   const [page, setPage] = useState(1);
   const [meta, setMeta] = useState({ page: 1, limit: 25, total: 0, totalPages: 1 });
   const [statusFilter, setStatusFilter] = useState(() => {
@@ -138,9 +139,31 @@ export default function AdminPaymentsPage() {
 
   const loadQrSettings = async () => {
     try {
-      const res = await api.get('/settings');
-      if (res.success && res.data) {
-        const s = res.data;
+      const [settingsRes, branchRes] = await Promise.all([
+        api.get('/settings', {}, { bypassCache: true }).catch(() => ({ data: {} })),
+        !isSuperOrGlobalAdmin
+          ? api.get('/branches/current', {}, { bypassCache: true }).catch(() => ({ data: {} }))
+          : Promise.resolve(null),
+      ]);
+
+      const s = settingsRes?.data || {};
+      const br = branchRes?.data?.branch || null;
+      if (br) setBranchRecord(br);
+
+      if (!isSuperOrGlobalAdmin && br) {
+        setQrSettings((prev) => ({
+          ...prev,
+          payment_qr_code_url: br.paymentQrCodeUrl || prev.payment_qr_code_url,
+          payment_qr_code_enabled: 'true',
+          payment_dynamic_qr_enabled: br.paymentDynamicQrEnabled !== false ? 'true' : 'false',
+          payment_upi_id: br.paymentUpiId || '',
+          payment_account_name: br.paymentAccountName || br.name || '',
+          payment_bank_name: br.paymentBankName || '',
+          payment_branch: br.paymentBankBranch || br.city || '',
+          payment_account_number: br.paymentAccountNumber || '',
+          payment_ifsc_code: br.paymentIfscCode || '',
+        }));
+      } else if (settingsRes?.success && settingsRes.data) {
         setQrSettings(prev => ({
           ...prev,
           payment_qr_code_url: s.payment_qr_code_url || prev.payment_qr_code_url,
@@ -228,6 +251,26 @@ export default function AdminPaymentsPage() {
     setSettingsNotice('');
 
     try {
+      if (!isSuperOrGlobalAdmin && branchRecord?.id) {
+        const branchPayload = {
+          paymentUpiId: qrSettings.payment_upi_id.trim(),
+          paymentAccountName: qrSettings.payment_account_name.trim(),
+          paymentBankName: qrSettings.payment_bank_name.trim(),
+          paymentBankBranch: qrSettings.payment_branch.trim(),
+          paymentAccountNumber: qrSettings.payment_account_number.trim(),
+          paymentIfscCode: qrSettings.payment_ifsc_code.trim().toUpperCase(),
+          paymentQrCodeUrl: qrSettings.payment_qr_code_url,
+          paymentDynamicQrEnabled: qrSettings.payment_dynamic_qr_enabled === 'true',
+        };
+        const res = await api.patch(`/branches/${branchRecord.id}`, branchPayload);
+        if (res.success) {
+          setSettingsNotice('Branch UPI & bank payment details saved! Blank UPI falls back automatically to Global UPI.');
+          notify.success('Branch payment settings updated.');
+          setTimeout(() => setSettingsNotice(''), 4000);
+        }
+        return;
+      }
+
       const payload = {
         ...qrSettings,
         upi_id: qrSettings.payment_upi_id,
@@ -247,6 +290,7 @@ export default function AdminPaymentsPage() {
   };
 
   const toggleQrVisibility = async () => {
+    if (!isSuperOrGlobalAdmin) return;
     const nextState = qrSettings.payment_qr_code_enabled === 'true' ? 'false' : 'true';
     setQrSettings(prev => ({ ...prev, payment_qr_code_enabled: nextState }));
     try {
@@ -270,6 +314,17 @@ export default function AdminPaymentsPage() {
     const nextState = qrSettings.payment_dynamic_qr_enabled === 'true' ? 'false' : 'true';
     setQrSettings(prev => ({ ...prev, payment_dynamic_qr_enabled: nextState }));
     try {
+      if (!isSuperOrGlobalAdmin && branchRecord?.id) {
+        await api.patch(`/branches/${branchRecord.id}`, {
+          paymentDynamicQrEnabled: nextState === 'true',
+        });
+        setSettingsNotice(
+          nextState === 'true'
+            ? 'Branch Dynamic Auto-Amount UPI QR turned ON.'
+            : 'Branch Dynamic QR turned OFF.'
+        );
+        return;
+      }
       const res = await api.put('/settings', {
         settings: { payment_dynamic_qr_enabled: nextState },
       });
@@ -433,6 +488,20 @@ export default function AdminPaymentsPage() {
                     <td className="px-5 py-3.5 whitespace-nowrap">
                       <p className="font-medium text-gray-800">{p.paymentMethod}</p>
                       <p className="text-[11px] font-mono text-gray-500">{p.transactionId || 'N/A'}</p>
+                      <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                        <span
+                          className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
+                            p.recipientScope === 'BRANCH'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-blue-50 text-blue-800 border-blue-200'
+                          }`}
+                        >
+                          {p.recipientScope === 'BRANCH' ? 'BRANCH UPI' : 'GLOBAL UPI'}
+                        </span>
+                        {p.recipientUpiId && (
+                          <span className="text-[10px] font-mono text-gray-500">{p.recipientUpiId}</span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-5 py-3.5 whitespace-nowrap">
                       <Badge variant={p.status} size="sm">

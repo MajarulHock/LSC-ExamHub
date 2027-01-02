@@ -9,6 +9,11 @@ const { generateBranchRegistrationId } = require('../../utils/idGenerator');
 const { ensureBranchCourseSchema, buildBranchConductedCoursesWhere } = require('./branchCourse.service');
 const { ensureFullSchemaSync } = require('../../utils/schemaSync');
 const { getOrSet, invalidateNamespace } = require('../../utils/cacheService');
+const {
+  parseDiscountPercent,
+  getGlobalPaymentSettings,
+  resolveBranchPaymentCoordinates,
+} = require('../../utils/paymentRouting');
 
 function createHttpError(message, statusCode = 400, code = 'BAD_REQUEST') {
   const err = new Error(message);
@@ -194,6 +199,10 @@ async function listBranches(query = {}, user = null) {
       globalCourses,
       branchGlobalLinks,
       relevantExams,
+      verifiedPaymentsByBranch,
+      pendingPaymentsByBranch,
+      allVerifiedAggregate,
+      globalPaymentSettings,
       totalAll,
       activeCount,
       inactiveCount,
@@ -261,6 +270,28 @@ async function listBranches(query = {}, user = null) {
             select: { id: true, branchId: true, scope: true, courseId: true },
           })
         : Promise.resolve([]),
+      branchIds.length
+        ? prisma.payment.groupBy({
+            by: ['branchId'],
+            where: { status: 'VERIFIED', branchId: { in: branchIds } },
+            _sum: { amount: true },
+            _count: { id: true },
+          })
+        : Promise.resolve([]),
+      branchIds.length
+        ? prisma.payment.groupBy({
+            by: ['branchId'],
+            where: { status: 'PENDING', branchId: { in: branchIds } },
+            _sum: { amount: true },
+            _count: { id: true },
+          })
+        : Promise.resolve([]),
+      prisma.payment.aggregate({
+        where: { status: 'VERIFIED' },
+        _sum: { amount: true },
+        _count: { id: true },
+      }),
+      getGlobalPaymentSettings(prisma),
       prisma.branch.count({ where: { status: { not: 'ARCHIVED' } } }),
       prisma.branch.count({ where: { status: 'ACTIVE' } }),
       prisma.branch.count({ where: { status: 'INACTIVE' } }),
@@ -302,6 +333,19 @@ async function listBranches(query = {}, user = null) {
       enabledGlobalMap.get(l.branchId).add(l.courseId);
     });
 
+    const verifiedRevenueMap = new Map(
+      (verifiedPaymentsByBranch || []).map((row) => [
+        row.branchId,
+        { amount: Number(row._sum?.amount || 0), count: row._count?.id || 0 },
+      ])
+    );
+    const pendingRevenueMap = new Map(
+      (pendingPaymentsByBranch || []).map((row) => [
+        row.branchId,
+        { amount: Number(row._sum?.amount || 0), count: row._count?.id || 0 },
+      ])
+    );
+
     const items = await Promise.all(
       branches.map(async (branch) => {
         const primaryAdmin = branch.users[0] || null;
@@ -331,8 +375,18 @@ async function listBranches(query = {}, user = null) {
           }
         }
 
+        const resolvedPayment = resolveBranchPaymentCoordinates(branch, globalPaymentSettings);
+        const revInfo = verifiedRevenueMap.get(branch.id) || { amount: 0, count: 0 };
+        const pendInfo = pendingRevenueMap.get(branch.id) || { amount: 0, count: 0 };
+
         return {
           ...branch,
+          bundleDiscountPercent: Number(branch.bundleDiscountPercent ?? 10),
+          resolvedPayment,
+          totalRevenue: revInfo.amount,
+          verifiedPaymentsCount: revInfo.count,
+          pendingRevenue: pendInfo.amount,
+          pendingPaymentsCount: pendInfo.count,
           registrationId: resolvedRegId,
           branchType: branch.branchType || 'PHYSICAL',
           branchRequest: branch.branchRequests?.[0] || null,
@@ -377,6 +431,8 @@ async function listBranches(query = {}, user = null) {
           activeBranches: activeCount,
           inactiveBranches: inactiveCount,
           suspendedBranches: suspendedCount,
+          accumulatedRevenue: Number(allVerifiedAggregate?._sum?.amount || 0),
+          totalVerifiedPayments: allVerifiedAggregate?._count?.id || 0,
         },
       },
     };
@@ -387,26 +443,44 @@ async function listBranches(query = {}, user = null) {
  * Public: Get active branches for student registration and public branch picker
  */
 async function getPublicBranches() {
-  await ensureBranchCourseSchema(prisma);
-  return getOrSet('branches', 'public', 30, () =>
-    prisma.branch.findMany({
-      where: { status: 'ACTIVE' },
-      select: {
-        id: true,
-        branchCode: true,
-        name: true,
-        slug: true,
-        city: true,
-        district: true,
-        state: true,
-        phone: true,
-        logo: true,
-        restrictGlobalCourses: true,
-        allowGlobalCourseSelection: true,
-      },
-      orderBy: { name: 'asc' },
-    })
-  );
+  await ensureFullSchemaSync(prisma);
+  return getOrSet('branches', 'public', 30, async () => {
+    const [branches, globalPaymentSettings] = await Promise.all([
+      prisma.branch.findMany({
+        where: { status: 'ACTIVE' },
+        select: {
+          id: true,
+          branchCode: true,
+          name: true,
+          slug: true,
+          city: true,
+          district: true,
+          state: true,
+          phone: true,
+          logo: true,
+          restrictGlobalCourses: true,
+          allowGlobalCourseSelection: true,
+          paymentUpiId: true,
+          paymentAccountName: true,
+          paymentBankName: true,
+          paymentBankBranch: true,
+          paymentAccountNumber: true,
+          paymentIfscCode: true,
+          paymentQrCodeUrl: true,
+          paymentDynamicQrEnabled: true,
+          bundleDiscountPercent: true,
+        },
+        orderBy: { name: 'asc' },
+      }),
+      getGlobalPaymentSettings(prisma),
+    ]);
+
+    return branches.map((b) => ({
+      ...b,
+      bundleDiscountPercent: Number(b.bundleDiscountPercent ?? 10),
+      resolvedPayment: resolveBranchPaymentCoordinates(b, globalPaymentSettings),
+    }));
+  });
 }
 
 /**
@@ -435,6 +509,15 @@ async function createBranch(data, actor, req = null) {
     branchType = 'PHYSICAL',
     restrictGlobalCourses = true,
     allowGlobalCourseSelection = true,
+    paymentUpiId,
+    paymentAccountName,
+    paymentBankName,
+    paymentBankBranch,
+    paymentAccountNumber,
+    paymentIfscCode,
+    paymentQrCodeUrl,
+    paymentDynamicQrEnabled,
+    bundleDiscountPercent,
     globalCourseIds,
     adminUserId,
   } = data;
@@ -547,6 +630,17 @@ async function createBranch(data, actor, req = null) {
       workingHours: workingHours || 'Mon - Sat: 9:00 AM - 6:00 PM',
       restrictGlobalCourses: restrictGlobalCourses !== undefined ? Boolean(restrictGlobalCourses) : true,
       allowGlobalCourseSelection: allowGlobalCourseSelection !== undefined ? Boolean(allowGlobalCourseSelection) : true,
+      ...(paymentUpiId !== undefined ? { paymentUpiId: paymentUpiId ? String(paymentUpiId).trim() : null } : {}),
+      ...(paymentAccountName !== undefined ? { paymentAccountName: paymentAccountName ? String(paymentAccountName).trim() : null } : {}),
+      ...(paymentBankName !== undefined ? { paymentBankName: paymentBankName ? String(paymentBankName).trim() : null } : {}),
+      ...(paymentBankBranch !== undefined ? { paymentBankBranch: paymentBankBranch ? String(paymentBankBranch).trim() : null } : {}),
+      ...(paymentAccountNumber !== undefined ? { paymentAccountNumber: paymentAccountNumber ? String(paymentAccountNumber).trim() : null } : {}),
+      ...(paymentIfscCode !== undefined ? { paymentIfscCode: paymentIfscCode ? String(paymentIfscCode).trim().toUpperCase() : null } : {}),
+      ...(paymentQrCodeUrl !== undefined ? { paymentQrCodeUrl: paymentQrCodeUrl ? String(paymentQrCodeUrl).trim() : null } : {}),
+      ...(paymentDynamicQrEnabled !== undefined ? { paymentDynamicQrEnabled: Boolean(paymentDynamicQrEnabled) } : {}),
+      ...(bundleDiscountPercent !== undefined
+        ? { bundleDiscountPercent: parseDiscountPercent(bundleDiscountPercent, 10) ?? 10 }
+        : {}),
       status: 'ACTIVE',
       createdBy: actor?.id || null,
     },
@@ -735,6 +829,8 @@ async function getBranchById(id, user = null) {
     exams,
     omrTemplates,
     payments,
+    branchPlans,
+    globalPaymentSettings,
     subscriptions,
     posts,
     auditLogs,
@@ -818,11 +914,17 @@ async function getBranchById(id, user = null) {
       },
       include: {
         student: { select: { fullName: true, studentId: true, user: { select: { email: true } } } },
-        plan: { select: { id: true, name: true, code: true } },
+        course: { select: { id: true, name: true, code: true, scope: true } },
+        plan: { select: { id: true, name: true, code: true, scope: true } },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
     }),
+    prisma.subscriptionPlan.findMany({
+      where: { scope: 'BRANCH', branchId: branch.id, status: { not: 'ARCHIVED' } },
+      orderBy: { price: 'asc' },
+    }),
+    getGlobalPaymentSettings(prisma),
     prisma.subscription.findMany({
       where: {
         OR: [{ branchId: branch.id }, { student: { branchId: branch.id } }],
@@ -897,9 +999,21 @@ async function getBranchById(id, user = null) {
   const primaryAdmin = formattedAdmins[0] || null;
   const branchSpecificCourses = courses.filter((c) => c.branchId === branch.id);
   const branchSpecificExams = exams.filter((ex) => ex.branchId === branch.id);
+  const resolvedPayment = resolveBranchPaymentCoordinates(branch, globalPaymentSettings);
+  const totalRevenue = payments
+    .filter((p) => p.status === 'VERIFIED')
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  const pendingRevenue = payments
+    .filter((p) => p.status === 'PENDING')
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
   return {
     ...branch,
+    bundleDiscountPercent: Number(branch.bundleDiscountPercent ?? 10),
+    resolvedPayment,
+    totalRevenue,
+    pendingRevenue,
+    branchPlans: branchPlans || [],
     registrationId: resolvedRegId,
     branchType: branch.branchType || 'PHYSICAL',
     branchRequest: branch.branchRequests?.[0] || null,
@@ -974,7 +1088,27 @@ async function updateBranch(id, data, actor, req = null) {
     }
   }
 
-  // Branch Admins can only edit permitted settings
+  // Branch Admins can only edit permitted settings (including branch UPI, bank account, & instant discount %)
+  let parsedDiscount;
+  if (data.bundleDiscountPercent !== undefined && data.bundleDiscountPercent !== null && data.bundleDiscountPercent !== '') {
+    parsedDiscount = parseDiscountPercent(data.bundleDiscountPercent, null);
+    if (parsedDiscount === null) {
+      throw createHttpError('Instant discount percentage must be between 0 and 100.', 400, 'VALIDATION_ERROR');
+    }
+  }
+
+  const sharedPaymentUpdate = {
+    ...(data.paymentUpiId !== undefined ? { paymentUpiId: data.paymentUpiId ? String(data.paymentUpiId).trim() : null } : {}),
+    ...(data.paymentAccountName !== undefined ? { paymentAccountName: data.paymentAccountName ? String(data.paymentAccountName).trim() : null } : {}),
+    ...(data.paymentBankName !== undefined ? { paymentBankName: data.paymentBankName ? String(data.paymentBankName).trim() : null } : {}),
+    ...(data.paymentBankBranch !== undefined ? { paymentBankBranch: data.paymentBankBranch ? String(data.paymentBankBranch).trim() : null } : {}),
+    ...(data.paymentAccountNumber !== undefined ? { paymentAccountNumber: data.paymentAccountNumber ? String(data.paymentAccountNumber).trim() : null } : {}),
+    ...(data.paymentIfscCode !== undefined ? { paymentIfscCode: data.paymentIfscCode ? String(data.paymentIfscCode).trim().toUpperCase() : null } : {}),
+    ...(data.paymentQrCodeUrl !== undefined ? { paymentQrCodeUrl: data.paymentQrCodeUrl ? String(data.paymentQrCodeUrl).trim() : null } : {}),
+    ...(data.paymentDynamicQrEnabled !== undefined ? { paymentDynamicQrEnabled: Boolean(data.paymentDynamicQrEnabled) } : {}),
+    ...(parsedDiscount !== undefined ? { bundleDiscountPercent: parsedDiscount } : {}),
+  };
+
   let updateData = {};
   if (isSuperAdmin) {
     // Super Admin can edit all attributes anytime
@@ -1005,12 +1139,13 @@ async function updateBranch(id, data, actor, req = null) {
       ...(data.workingHours !== undefined ? { workingHours: data.workingHours } : {}),
       ...(data.restrictGlobalCourses !== undefined ? { restrictGlobalCourses: Boolean(data.restrictGlobalCourses) } : {}),
       ...(data.allowGlobalCourseSelection !== undefined ? { allowGlobalCourseSelection: Boolean(data.allowGlobalCourseSelection) } : {}),
+      ...sharedPaymentUpdate,
       ...(data.status && ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'].includes(data.status)
         ? { status: data.status }
         : {}),
     };
   } else {
-    // Permitted Branch Admin updates only
+    // Permitted Branch Admin updates (including own UPI/account & bundle discount %)
     updateData = {
       ...(data.description !== undefined ? { description: data.description } : {}),
       ...(data.email !== undefined ? { email: data.email } : {}),
@@ -1024,6 +1159,7 @@ async function updateBranch(id, data, actor, req = null) {
       ...(data.logo !== undefined ? { logo: data.logo } : {}),
       ...(data.coverImage !== undefined ? { coverImage: data.coverImage } : {}),
       ...(data.workingHours !== undefined ? { workingHours: data.workingHours } : {}),
+      ...sharedPaymentUpdate,
     };
   }
 
@@ -1249,6 +1385,7 @@ async function getBranchOverview(branchId, user = null) {
     activeSubscriptions,
     recentPosts,
     recentAuditLogs,
+    globalPaymentSettings,
   ] = await Promise.all([
     prisma.branch.findUnique({ where: { id: bId } }),
     prisma.user.findMany({
@@ -1292,9 +1429,13 @@ async function getBranchOverview(branchId, user = null) {
       where: {
         OR: [{ branchId: bId }, { student: { branchId: bId } }],
       },
-      take: 10,
+      take: 50,
       orderBy: { createdAt: 'desc' },
-      include: { student: { select: { fullName: true, studentId: true } }, plan: true },
+      include: {
+        student: { select: { fullName: true, studentId: true } },
+        course: { select: { id: true, name: true, code: true } },
+        plan: { select: { id: true, name: true, code: true } },
+      },
     }),
     prisma.subscription.findMany({
       where: {
@@ -1315,6 +1456,7 @@ async function getBranchOverview(branchId, user = null) {
       take: 15,
       orderBy: { createdAt: 'desc' },
     }),
+    getGlobalPaymentSettings(prisma),
   ]);
 
   if (!branch) {
@@ -1331,8 +1473,23 @@ async function getBranchOverview(branchId, user = null) {
     if (c.approvalStatus === 'PENDING') pendingStudents += c._count.id;
   });
 
+  const resolvedPayment = resolveBranchPaymentCoordinates(branch, globalPaymentSettings);
+  const totalRevenue = recentPayments
+    .filter((p) => p.status === 'VERIFIED')
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  const pendingRevenue = recentPayments
+    .filter((p) => p.status === 'PENDING')
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
   return {
-    branch,
+    branch: {
+      ...branch,
+      bundleDiscountPercent: Number(branch.bundleDiscountPercent ?? 10),
+      resolvedPayment,
+    },
+    resolvedPayment,
+    totalRevenue,
+    pendingRevenue,
     branchAdmin: branchAdmins[0] || null,
     branchAdmins,
     staff: staffMembers,
@@ -1429,6 +1586,10 @@ async function getBranchDashboardMetrics(branchId, user = null) {
     pendingStudentSamples,
     pendingPaymentSamples,
     pendingRetakeSamples,
+    verifiedRevenueAgg,
+    pendingRevenueAgg,
+    branchPayments,
+    globalPaymentSettings,
   ] = await Promise.all([
     prisma.studentProfile.count({ where: { branchId: bId } }),
     prisma.studentProfile.count({ where: { branchId: bId, approvalStatus: 'ACTIVE' } }),
@@ -1579,6 +1740,33 @@ async function getBranchDashboardMetrics(branchId, user = null) {
         exam: { select: { title: true, examCode: true } },
       },
     }),
+    prisma.payment.aggregate({
+      where: {
+        status: 'VERIFIED',
+        OR: [{ branchId: bId }, { student: { branchId: bId } }],
+      },
+      _sum: { amount: true },
+    }),
+    prisma.payment.aggregate({
+      where: {
+        status: 'PENDING',
+        OR: [{ branchId: bId }, { student: { branchId: bId } }],
+      },
+      _sum: { amount: true },
+    }),
+    prisma.payment.findMany({
+      where: {
+        OR: [{ branchId: bId }, { student: { branchId: bId } }],
+      },
+      take: 25,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        student: { select: { id: true, fullName: true, studentId: true } },
+        course: { select: { id: true, name: true, code: true } },
+        plan: { select: { id: true, name: true, code: true } },
+      },
+    }),
+    getGlobalPaymentSettings(prisma),
   ]);
 
   const teacherIdSet = new Set();
@@ -1609,6 +1797,10 @@ async function getBranchDashboardMetrics(branchId, user = null) {
   const avgPercentage = evaluatedCount > 0 ? Number((totalPct / evaluatedCount).toFixed(1)) : 0;
   const passRate = evaluatedCount > 0 ? Math.round((passCount / evaluatedCount) * 100) : 0;
 
+  const resolvedPayment = resolveBranchPaymentCoordinates(branch, globalPaymentSettings);
+  const verifiedRevenue = Number(verifiedRevenueAgg?._sum?.amount || 0);
+  const pendingRevenue = Number(pendingRevenueAgg?._sum?.amount || 0);
+
   return {
     branchName: branch.name,
     branch: {
@@ -1619,7 +1811,16 @@ async function getBranchDashboardMetrics(branchId, user = null) {
       city: branch.city,
       district: branch.district,
       logo: branch.logo,
+      paymentUpiId: branch.paymentUpiId || null,
+      paymentAccountName: branch.paymentAccountName || null,
+      paymentBankName: branch.paymentBankName || null,
+      paymentBankBranch: branch.paymentBankBranch || null,
+      paymentAccountNumber: branch.paymentAccountNumber || null,
+      paymentIfscCode: branch.paymentIfscCode || null,
+      bundleDiscountPercent: Number(branch.bundleDiscountPercent ?? 10),
+      resolvedPayment,
     },
+    resolvedPayment,
     metrics: {
       totalStudents,
       activeStudents,
@@ -1633,6 +1834,8 @@ async function getBranchDashboardMetrics(branchId, user = null) {
       completedExams,
       pendingPayments,
       verifiedPayments,
+      verifiedRevenue,
+      pendingRevenue,
       activeSubscriptions,
       pendingRetakes,
       omrProcessing,
@@ -1650,6 +1853,8 @@ async function getBranchDashboardMetrics(branchId, user = null) {
       payments: {
         pending: pendingPayments,
         verified: verifiedPayments,
+        verifiedRevenue,
+        pendingRevenue,
       },
       subscriptions: {
         active: activeSubscriptions,
@@ -1666,6 +1871,7 @@ async function getBranchDashboardMetrics(branchId, user = null) {
         retakes: pendingRetakeSamples,
       },
     },
+    branchPayments,
     performance: {
       evaluatedAttempts: evaluatedCount,
       averagePercentage: avgPercentage,

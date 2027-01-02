@@ -42,6 +42,7 @@ import {
   ChevronLeft,
   ChevronRight,
   UploadCloud,
+  CreditCard,
 } from 'lucide-react';
 import api from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
@@ -75,6 +76,7 @@ export default function SuperAdminBranchesPage() {
 
   const [activeTab, setActiveTab] = useState('branches'); // 'branches' | 'requests'
   const [branches, setBranches] = useState([]);
+  const [accumulatedRevenueMeta, setAccumulatedRevenueMeta] = useState(0);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebounce(searchQuery, 250);
@@ -158,6 +160,13 @@ export default function SuperAdminBranchesPage() {
     status: 'ACTIVE',
     restrictGlobalCourses: true,
     allowGlobalCourseSelection: true,
+    paymentUpiId: '',
+    paymentAccountName: '',
+    paymentBankName: '',
+    paymentBankBranch: '',
+    paymentAccountNumber: '',
+    paymentIfscCode: '',
+    bundleDiscountPercent: '10',
     logo: '',
     coverImage: '',
     adminUserId: '',
@@ -207,6 +216,12 @@ export default function SuperAdminBranchesPage() {
           };
         });
         setBranches(formatted);
+        const metaRev = Number(res.meta?.metrics?.accumulatedRevenue ?? res.data?.meta?.metrics?.accumulatedRevenue ?? NaN);
+        setAccumulatedRevenueMeta(
+          Number.isFinite(metaRev)
+            ? metaRev
+            : formatted.reduce((acc, row) => acc + Number(row.totalRevenue || 0), 0)
+        );
       }
     } catch (err) {
       console.error('Failed to load branches:', err);
@@ -361,6 +376,13 @@ export default function SuperAdminBranchesPage() {
       status: 'ACTIVE',
       restrictGlobalCourses: true,
       allowGlobalCourseSelection: true,
+      paymentUpiId: '',
+      paymentAccountName: '',
+      paymentBankName: '',
+      paymentBankBranch: '',
+      paymentAccountNumber: '',
+      paymentIfscCode: '',
+      bundleDiscountPercent: '10',
       logo: '',
       coverImage: '',
       adminUserId: '',
@@ -393,6 +415,16 @@ export default function SuperAdminBranchesPage() {
       status: branch.status || 'ACTIVE',
       restrictGlobalCourses: branch.restrictGlobalCourses !== false,
       allowGlobalCourseSelection: branch.allowGlobalCourseSelection !== false,
+      paymentUpiId: branch.paymentUpiId || '',
+      paymentAccountName: branch.paymentAccountName || '',
+      paymentBankName: branch.paymentBankName || '',
+      paymentBankBranch: branch.paymentBankBranch || '',
+      paymentAccountNumber: branch.paymentAccountNumber || '',
+      paymentIfscCode: branch.paymentIfscCode || '',
+      bundleDiscountPercent:
+        branch.bundleDiscountPercent !== undefined && branch.bundleDiscountPercent !== null
+          ? String(Number(branch.bundleDiscountPercent))
+          : '10',
       logo: branch.logo || '',
       coverImage: branch.coverImage || '',
       adminUserId: branch.adminUser?.id || '',
@@ -702,6 +734,10 @@ export default function SuperAdminBranchesPage() {
   const activeBranches = branches.filter((b) => b.status === 'ACTIVE').length;
   const inactiveBranches = branches.filter((b) => b.status === 'INACTIVE').length;
   const suspendedBranches = branches.filter((b) => b.status === 'SUSPENDED').length;
+  const totalAccumulatedRevenue = Math.max(
+    accumulatedRevenueMeta || 0,
+    branches.reduce((sum, b) => sum + Number(b.totalRevenue || 0), 0)
+  );
 
   // Filtered branches (uses debounced search input for responsive rendering)
   const filteredBranches = branches.filter((b) => {
@@ -1009,7 +1045,7 @@ export default function SuperAdminBranchesPage() {
         <>
 
           {/* Summary KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <Card className="bg-white border-gray-200 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Total Branches</span>
@@ -1052,6 +1088,19 @@ export default function SuperAdminBranchesPage() {
               </div>
               <p className="text-3xl font-black text-red-700 mt-2">{suspendedBranches}</p>
               <p className="text-xs text-red-600 mt-1">Access restricted by security rule</p>
+            </Card>
+
+            <Card className="bg-gradient-to-br from-emerald-50 to-white border-emerald-200 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-emerald-900 font-bold uppercase tracking-wider">Accumulated Revenue</span>
+                <span className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <CreditCard className="w-4 h-4" />
+                </span>
+              </div>
+              <p className="text-2xl lg:text-3xl font-black text-emerald-800 mt-2">
+                ₹{Number(totalAccumulatedRevenue || 0).toLocaleString('en-IN')}
+              </p>
+              <p className="text-xs text-emerald-700 mt-1">All branches verified total</p>
             </Card>
           </div>
 
@@ -1160,6 +1209,7 @@ export default function SuperAdminBranchesPage() {
                     <th className="py-3 px-2.5 text-center">Controllers</th>
                     <th className="py-3 px-2.5 text-center">Courses</th>
                     <th className="py-3 px-2.5 text-center">Exams</th>
+                    <th className="py-3 px-4 min-w-[175px]">UPI &amp; Revenue</th>
                     <th className="py-3 px-3 text-center">Status</th>
                     <th className="py-3 px-4 text-right min-w-[330px]">Overview, Report & Actions</th>
                   </tr>
@@ -1167,14 +1217,14 @@ export default function SuperAdminBranchesPage() {
                 <tbody className="divide-y divide-gray-100">
                   {loading ? (
                     <tr>
-                      <td colSpan={11} className="py-12 text-center text-gray-400">
+                      <td colSpan={12} className="py-12 text-center text-gray-400">
                         <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
                         Loading institutional branch architecture...
                       </td>
                     </tr>
                   ) : filteredBranches.length === 0 ? (
                     <tr>
-                      <td colSpan={11} className="py-12 text-center text-gray-400">
+                      <td colSpan={12} className="py-12 text-center text-gray-400">
                         <Building2 className="w-8 h-8 mx-auto mb-2 text-gray-300" />
                         No branches match the selected criteria.
                       </td>
@@ -1311,6 +1361,27 @@ export default function SuperAdminBranchesPage() {
                             <span className={countPill(examCount, 'bg-amber-50 text-amber-700 border-amber-200')}>
                               {examCount}
                             </span>
+                          </td>
+
+                          {/* Branch Settlement UPI & Verified Revenue */}
+                          <td className="py-3.5 px-4 align-middle whitespace-nowrap">
+                            <div className="font-bold text-emerald-800">
+                              ₹{Number(branch.totalRevenue || 0).toLocaleString('en-IN')}
+                            </div>
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
+                                  branch.paymentUpiId
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    : 'bg-gray-100 text-gray-600 border-gray-200'
+                                }`}
+                              >
+                                {branch.paymentUpiId ? 'BRANCH UPI' : 'GLOBAL UPI'}
+                              </span>
+                              <span className="font-mono text-[10px] text-gray-600 truncate max-w-[125px]">
+                                {branch.resolvedPayment?.payment_upi_id || branch.paymentUpiId || 'Default'}
+                              </span>
+                            </div>
                           </td>
 
                           {/* Status */}
@@ -2288,6 +2359,64 @@ export default function SuperAdminBranchesPage() {
               </label>
             </div>
           )}
+
+          <div className="p-3 rounded-xl bg-blue-50/60 border border-blue-200 space-y-2.5">
+            <p className="font-bold text-blue-950 text-[11px] uppercase tracking-wider">
+              Branch Settlement UPI, Bank Account &amp; Instant Discount (Optional — Defaults to Global UPI)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Branch UPI ID</label>
+                <input
+                  type="text"
+                  placeholder="e.g. branch@okaxis (blank = Global UPI)"
+                  value={formData.paymentUpiId}
+                  onChange={(e) => setFormData({ ...formData, paymentUpiId: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg font-mono bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Instant Bundle Discount (%)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={formData.bundleDiscountPercent}
+                  onChange={(e) => setFormData({ ...formData, bundleDiscountPercent: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg bg-white font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Account Holder / Payee Name</label>
+                <input
+                  type="text"
+                  value={formData.paymentAccountName}
+                  onChange={(e) => setFormData({ ...formData, paymentAccountName: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Bank Name &amp; Account / IFSC</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="Bank Name"
+                    value={formData.paymentBankName}
+                    onChange={(e) => setFormData({ ...formData, paymentBankName: e.target.value })}
+                    className="w-full px-2.5 py-2 border rounded-lg bg-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="IFSC Code"
+                    value={formData.paymentIfscCode}
+                    onChange={(e) => setFormData({ ...formData, paymentIfscCode: e.target.value.toUpperCase() })}
+                    className="w-full px-2.5 py-2 border rounded-lg bg-white font-mono uppercase"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t">
             {selectedBranch && (

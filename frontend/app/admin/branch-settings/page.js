@@ -21,6 +21,8 @@ import {
   RefreshCw,
   Image as ImageIcon,
   Lock,
+  CreditCard,
+  Percent,
 } from 'lucide-react';
 import api from '../../../lib/api';
 import Card from '../../../components/ui/Card';
@@ -36,6 +38,7 @@ export default function BranchSettingsPage() {
   const [errorMsg, setErrorMsg] = useState('');
 
   const [branch, setBranch] = useState(null);
+  const [globalFallbackUpi, setGlobalFallbackUpi] = useState('');
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -50,12 +53,27 @@ export default function BranchSettingsPage() {
     workingHours: '',
     logo: '',
     coverImage: '',
+    paymentUpiId: '',
+    paymentAccountName: '',
+    paymentBankName: '',
+    paymentBankBranch: '',
+    paymentAccountNumber: '',
+    paymentIfscCode: '',
+    paymentDynamicQrEnabled: true,
+    bundleDiscountPercent: '10',
   });
 
   const loadBranch = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await api.get('/branches/current');
+      const [res, settingsRes] = await Promise.all([
+        api.get('/branches/current', {}, { bypassCache: true }),
+        api.get('/settings', {}, { bypassCache: true }).catch(() => ({ data: {} })),
+      ]);
+      const gSettings = settingsRes?.data || {};
+      const fallbackUpi = gSettings.payment_upi_id || gSettings.upi_id || 'learnstudycenter@oksbi';
+      setGlobalFallbackUpi(fallbackUpi);
+
       if (res?.success && res?.data?.branch) {
         const b = res.data.branch;
         setBranch(b);
@@ -73,6 +91,17 @@ export default function BranchSettingsPage() {
           workingHours: b.workingHours || '',
           logo: b.logo || '',
           coverImage: b.coverImage || '',
+          paymentUpiId: b.paymentUpiId || '',
+          paymentAccountName: b.paymentAccountName || '',
+          paymentBankName: b.paymentBankName || '',
+          paymentBankBranch: b.paymentBankBranch || '',
+          paymentAccountNumber: b.paymentAccountNumber || '',
+          paymentIfscCode: b.paymentIfscCode || '',
+          paymentDynamicQrEnabled: b.paymentDynamicQrEnabled !== false,
+          bundleDiscountPercent:
+            b.bundleDiscountPercent !== undefined && b.bundleDiscountPercent !== null
+              ? String(Number(b.bundleDiscountPercent))
+              : '10',
         });
       }
     } catch (err) {
@@ -353,6 +382,130 @@ export default function BranchSettingsPage() {
                 className="w-full px-3 py-2 border rounded-lg focus:ring-1 focus:ring-emerald-500"
               />
             </div>
+          </div>
+        </Card>
+
+        {/* Branch UPI, Bank Account & Instant Discount */}
+        <Card className="bg-white border-emerald-200 shadow-xs p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 pb-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-gray-800 flex items-center gap-2">
+              <CreditCard className="w-4 h-4 text-emerald-700" />
+              Branch Payment UPI, Bank Account &amp; Instant Discount
+            </h2>
+            <Badge variant={formData.paymentUpiId.trim() ? 'success' : 'warning'} size="sm">
+              {formData.paymentUpiId.trim() ? 'Branch UPI Active' : 'Using Global UPI Fallback'}
+            </Badge>
+          </div>
+
+          <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 leading-relaxed">
+            {formData.paymentUpiId.trim() ? (
+              <span>
+                Students enrolling in <strong>{branch?.name || 'this branch'}</strong> or paying branch course/subscription fees will pay{' '}
+                <strong>strictly to your branch UPI (<span className="font-mono">{formData.paymentUpiId.trim()}</span>)</strong>.
+              </span>
+            ) : (
+              <span>
+                No branch-specific UPI is set yet. By default, student fee payments route to the{' '}
+                <strong>Global UPI (<span className="font-mono">{globalFallbackUpi || 'learnstudycenter@oksbi'}</span>)</strong>. Enter your branch UPI ID below to receive payments directly in your branch account.
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Branch Official UPI ID</label>
+              <input
+                type="text"
+                placeholder="e.g. mybranch@okaxis (Leave blank to use Global UPI)"
+                value={formData.paymentUpiId}
+                onChange={(e) => setFormData({ ...formData, paymentUpiId: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg font-mono focus:ring-1 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Payee / Account Holder Name</label>
+              <input
+                type="text"
+                placeholder="e.g. Amtala Study Center Trust"
+                value={formData.paymentAccountName}
+                onChange={(e) => setFormData({ ...formData, paymentAccountName: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-1 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Bank Name</label>
+              <input
+                type="text"
+                placeholder="e.g. State Bank of India"
+                value={formData.paymentBankName}
+                onChange={(e) => setFormData({ ...formData, paymentBankName: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-1 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Bank Branch</label>
+              <input
+                type="text"
+                placeholder="e.g. Amtala Branch"
+                value={formData.paymentBankBranch}
+                onChange={(e) => setFormData({ ...formData, paymentBankBranch: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-1 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Bank Account Number</label>
+              <input
+                type="text"
+                placeholder="e.g. 50200012345678"
+                value={formData.paymentAccountNumber}
+                onChange={(e) => setFormData({ ...formData, paymentAccountNumber: e.target.value })}
+                className="w-full px-3 py-2 border rounded-lg font-mono focus:ring-1 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">IFSC Code</label>
+              <input
+                type="text"
+                placeholder="e.g. SBIN0001234"
+                value={formData.paymentIfscCode}
+                onChange={(e) => setFormData({ ...formData, paymentIfscCode: e.target.value.toUpperCase() })}
+                className="w-full px-3 py-2 border rounded-lg font-mono uppercase focus:ring-1 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-100 text-xs items-center">
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1 flex items-center gap-1.5">
+                <Percent className="w-3.5 h-3.5 text-emerald-700" />
+                Instant Discount % (Course + Subscription Bundle)
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.5"
+                value={formData.bundleDiscountPercent}
+                onChange={(e) => setFormData({ ...formData, bundleDiscountPercent: e.target.value })}
+                className="w-full sm:w-44 px-3 py-2 border rounded-lg font-bold focus:ring-1 focus:ring-emerald-500"
+              />
+              <p className="text-[11px] text-gray-500 mt-1">
+                Default is <strong>10%</strong> instant discount when students select Full Admission (Course + Subscription). Set to 0 to disable.
+              </p>
+            </div>
+
+            <label className="flex items-start gap-2.5 p-3 bg-gray-50 rounded-xl border border-gray-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formData.paymentDynamicQrEnabled}
+                onChange={(e) => setFormData({ ...formData, paymentDynamicQrEnabled: e.target.checked })}
+                className="mt-0.5 w-4 h-4 text-emerald-600 rounded border-gray-300"
+              />
+              <span>
+                <span className="font-bold text-gray-900 block">Enable Dynamic UPI QR</span>
+                <span className="text-[11px] text-gray-500">Auto-fills exact payable fee amount in student UPI apps.</span>
+              </span>
+            </label>
           </div>
         </Card>
 

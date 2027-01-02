@@ -225,15 +225,39 @@ export default function StudentSubscriptionPage() {
   const activeSub = subscription?.subscription;
   const queuedSubscriptions = subscription?.queuedSubscriptions || [];
   const selectedPlanObj = plans.find((p) => String(p.id) === String(paymentForm.planId)) || null;
+  const activePaymentSettings = React.useMemo(() => {
+    const resolved = selectedPlanObj?.resolvedPayment;
+    if (resolved?.isBranchPaymentAccount && resolved?.payment_upi_id) {
+      return {
+        isBranchAccount: true,
+        scopeLabel: `${resolved.branchName || 'Branch'} UPI`,
+        payment_qr_code_url: resolved.payment_qr_code_url || '',
+        payment_qr_code_enabled: resolved.payment_qr_code_enabled || 'true',
+        payment_dynamic_qr_enabled: resolved.payment_dynamic_qr_enabled || 'true',
+        payment_upi_id: resolved.payment_upi_id,
+        payment_account_name: resolved.payment_account_name || resolved.branchName || paymentSettings.payment_account_name,
+        payment_bank_name: resolved.payment_bank_name || '',
+        payment_branch: resolved.payment_branch || '',
+        payment_account_number: resolved.payment_account_number || '',
+        payment_ifsc_code: resolved.payment_ifsc_code || '',
+      };
+    }
+    return {
+      isBranchAccount: false,
+      scopeLabel: 'Global Institute UPI',
+      ...paymentSettings,
+    };
+  }, [selectedPlanObj, paymentSettings]);
+
   const numericPayableAmount = Number(paymentForm.amount) || 0;
-  const isQrVisibilityOn = paymentSettings.payment_qr_code_enabled !== 'false';
+  const isQrVisibilityOn = activePaymentSettings.payment_qr_code_enabled !== 'false';
   const isDynamicQrEnabled =
     isQrVisibilityOn &&
-    paymentSettings.payment_dynamic_qr_enabled === 'true' &&
-    Boolean(paymentSettings.payment_upi_id) &&
+    activePaymentSettings.payment_dynamic_qr_enabled === 'true' &&
+    Boolean(activePaymentSettings.payment_upi_id) &&
     numericPayableAmount > 0;
   const isStaticQrEnabled =
-    isQrVisibilityOn && !isDynamicQrEnabled && Boolean(paymentSettings.payment_qr_code_url);
+    isQrVisibilityOn && !isDynamicQrEnabled && Boolean(activePaymentSettings.payment_qr_code_url);
   const isQrEnabled = isDynamicQrEnabled || isStaticQrEnabled;
 
   return (
@@ -461,6 +485,12 @@ export default function StudentSubscriptionPage() {
             </p>
 
             <form onSubmit={handlePaymentSubmit} className="space-y-5">
+              {plans.length === 0 ? (
+                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-600 text-center">
+                  No subscription plans are currently available for online exam activation.
+                </div>
+              ) : (
+              <>
               <Select
                 label="Subscription Plan"
                 required
@@ -468,15 +498,20 @@ export default function StudentSubscriptionPage() {
                 onChange={(e) => handlePlanSelect(e.target.value)}
                 options={plans.map((p) => ({
                   value: String(p.id),
-                  label: `${p.name} (${formatPriceOptionText(p)} / ${p.durationDays} Days)`,
+                  label: `${p.name} [${p.scope === 'BRANCH' ? (p.branch?.name || 'Branch Plan') : 'Global Plan'}] (${formatPriceOptionText(p)} / ${p.durationDays} Days)`,
                 }))}
               />
 
               {selectedPlanObj && (
                 <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div>
-                    <span className="font-bold text-gray-900 block">{selectedPlanObj.name}</span>
-                    <span className="text-[11px] text-gray-500">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-gray-900">{selectedPlanObj.name}</span>
+                      <Badge variant={selectedPlanObj.scope === 'BRANCH' ? 'purple' : 'info'} size="sm">
+                        {selectedPlanObj.scope === 'BRANCH' ? 'Branch Plan' : 'Global Plan'}
+                      </Badge>
+                    </div>
+                    <span className="text-[11px] text-gray-500 block mt-0.5">
                       {selectedPlanObj.durationDays} Days • Up to {selectedPlanObj.maxExams} exams
                     </span>
                   </div>
@@ -577,6 +612,8 @@ export default function StudentSubscriptionPage() {
                     : 'Submit Payment for Verification'}
                 </Button>
               </div>
+              </>
+              )}
             </form>
           </Card>
         </div>
@@ -589,7 +626,7 @@ export default function StudentSubscriptionPage() {
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div className="text-left">
                   <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">
-                    {isDynamicQrEnabled ? 'Dynamic Auto-Amount QR' : 'Instant Payment'}
+                    {activePaymentSettings.scopeLabel}
                   </span>
                   <h4 className="text-sm font-bold text-gray-900">
                     {isDynamicQrEnabled
@@ -597,24 +634,24 @@ export default function StudentSubscriptionPage() {
                       : 'Scan QR Code to Pay'}
                   </h4>
                 </div>
-                <Badge variant="success" size="sm">
-                  {isDynamicQrEnabled ? 'Dynamic UPI' : 'Static QR'}
+                <Badge variant={activePaymentSettings.isBranchAccount ? 'purple' : 'success'} size="sm">
+                  {activePaymentSettings.isBranchAccount ? 'Branch UPI' : isDynamicQrEnabled ? 'Dynamic UPI' : 'Static QR'}
                 </Badge>
               </div>
 
               <div className="mx-auto w-52 h-52 p-2 border-2 border-dashed border-emerald-300 rounded-2xl bg-gray-50 flex items-center justify-center overflow-hidden shadow-inner">
                 {isDynamicQrEnabled ? (
                   <UpiQrCode
-                    upiId={paymentSettings.payment_upi_id}
-                    payeeName={paymentSettings.payment_account_name}
+                    upiId={activePaymentSettings.payment_upi_id}
+                    payeeName={activePaymentSettings.payment_account_name}
                     amount={numericPayableAmount}
                     note={selectedPlanObj?.name || 'Subscription Plan Fee'}
                     size={196}
                   />
                 ) : (
                   <img
-                    src={resolveBackendAssetUrl(paymentSettings.payment_qr_code_url)}
-                    alt="Institutional Payment QR Code"
+                    src={resolveBackendAssetUrl(activePaymentSettings.payment_qr_code_url)}
+                    alt="Payment QR Code"
                     className="w-full h-full object-contain rounded-xl"
                   />
                 )}
@@ -625,10 +662,10 @@ export default function StudentSubscriptionPage() {
                   <p className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
                     ₹{numericPayableAmount.toFixed(2)} for <strong>{selectedPlanObj?.name || 'Selected Plan'}</strong> will fill automatically in your UPI app.
                   </p>
-                  {paymentSettings.payment_upi_id && (
+                  {activePaymentSettings.payment_upi_id && (
                     <UpiPayButton
-                      upiId={paymentSettings.payment_upi_id}
-                      payeeName={paymentSettings.payment_account_name}
+                      upiId={activePaymentSettings.payment_upi_id}
+                      payeeName={activePaymentSettings.payment_account_name}
                       amount={numericPayableAmount}
                       note={selectedPlanObj?.name || 'Subscription Plan Fee'}
                       fullWidth
@@ -639,14 +676,16 @@ export default function StudentSubscriptionPage() {
               )}
 
               <div className="space-y-1">
-                <span className="text-xs text-gray-500">Official Institute UPI ID:</span>
+                <span className="text-xs text-gray-500">
+                  {activePaymentSettings.isBranchAccount ? 'Branch UPI ID:' : 'Global Institute UPI ID:'}
+                </span>
                 <div className="flex items-center justify-center gap-2">
                   <code className="text-xs font-mono font-bold bg-emerald-50 text-emerald-900 px-2 py-1 rounded border border-emerald-200">
-                    {paymentSettings.payment_upi_id}
+                    {activePaymentSettings.payment_upi_id}
                   </code>
                   <button
                     type="button"
-                    onClick={() => handleCopy(paymentSettings.payment_upi_id, 'upi')}
+                    onClick={() => handleCopy(activePaymentSettings.payment_upi_id, 'upi')}
                     className="p-1 rounded hover:bg-gray-100 text-gray-500 hover:text-emerald-700"
                     title="Copy UPI ID"
                   >
@@ -669,9 +708,9 @@ export default function StudentSubscriptionPage() {
               <div className="flex items-center justify-between border-b border-emerald-800/80 pb-3">
                 <div>
                   <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider block">
-                    Institutional Accounts
+                    {activePaymentSettings.scopeLabel}
                   </span>
-                  <h4 className="text-sm font-bold text-white">Direct Institute Bank Details</h4>
+                  <h4 className="text-sm font-bold text-white">Direct Bank Details</h4>
                 </div>
                 <Building className="w-5 h-5 text-emerald-400" />
               </div>
@@ -680,15 +719,15 @@ export default function StudentSubscriptionPage() {
                 {/* UPI Box */}
                 <div className="p-3 bg-emerald-900/60 rounded-xl border border-emerald-800 space-y-1">
                   <span className="text-[10px] text-emerald-400 font-bold uppercase block">
-                    Institutional UPI Address
+                    {activePaymentSettings.isBranchAccount ? 'Branch UPI Address' : 'Global Institute UPI Address'}
                   </span>
                   <div className="flex items-center justify-between">
                     <code className="font-mono font-bold text-white text-xs">
-                      {paymentSettings.payment_upi_id}
+                      {activePaymentSettings.payment_upi_id}
                     </code>
                     <button
                       type="button"
-                      onClick={() => handleCopy(paymentSettings.payment_upi_id, 'upi_b')}
+                      onClick={() => handleCopy(activePaymentSettings.payment_upi_id, 'upi_b')}
                       className="text-emerald-400 hover:text-white"
                       title="Copy UPI ID"
                     >
@@ -705,13 +744,14 @@ export default function StudentSubscriptionPage() {
 
                   <div className="flex justify-between border-b border-emerald-800/80 pb-1">
                     <span className="text-gray-400">Account Name:</span>
-                    <span className="font-semibold text-white">{paymentSettings.payment_account_name}</span>
+                    <span className="font-semibold text-white">{activePaymentSettings.payment_account_name}</span>
                   </div>
 
                   <div className="flex justify-between border-b border-emerald-800/80 pb-1">
                     <span className="text-gray-400">Bank & Branch:</span>
                     <span className="font-semibold text-white">
-                      {paymentSettings.payment_bank_name} ({paymentSettings.payment_branch})
+                      {activePaymentSettings.payment_bank_name || 'N/A'}{' '}
+                      {activePaymentSettings.payment_branch ? `(${activePaymentSettings.payment_branch})` : ''}
                     </span>
                   </div>
 
@@ -719,11 +759,11 @@ export default function StudentSubscriptionPage() {
                     <span className="text-gray-400">Account Number:</span>
                     <div className="flex items-center gap-2">
                       <code className="font-mono font-bold text-white text-xs">
-                        {paymentSettings.payment_account_number}
+                        {activePaymentSettings.payment_account_number || 'Use UPI ID'}
                       </code>
                       <button
                         type="button"
-                        onClick={() => handleCopy(paymentSettings.payment_account_number, 'acct')}
+                        onClick={() => handleCopy(activePaymentSettings.payment_account_number, 'acct')}
                         className="text-emerald-400 hover:text-white"
                         title="Copy Account Number"
                       >
@@ -736,11 +776,11 @@ export default function StudentSubscriptionPage() {
                     <span className="text-gray-400">IFSC Code:</span>
                     <div className="flex items-center gap-2">
                       <code className="font-mono font-bold text-white text-xs">
-                        {paymentSettings.payment_ifsc_code}
+                        {activePaymentSettings.payment_ifsc_code || 'N/A'}
                       </code>
                       <button
                         type="button"
-                        onClick={() => handleCopy(paymentSettings.payment_ifsc_code, 'ifsc')}
+                        onClick={() => handleCopy(activePaymentSettings.payment_ifsc_code, 'ifsc')}
                         className="text-emerald-400 hover:text-white"
                         title="Copy IFSC Code"
                       >

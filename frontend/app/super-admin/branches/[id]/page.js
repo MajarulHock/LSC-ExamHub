@@ -89,6 +89,13 @@ export default function SuperAdminBranchDetailPage() {
     openingDate: '',
     workingHours: '',
     description: '',
+    paymentUpiId: '',
+    paymentAccountName: '',
+    paymentBankName: '',
+    paymentBankBranch: '',
+    paymentAccountNumber: '',
+    paymentIfscCode: '',
+    bundleDiscountPercent: '10',
   });
 
   // Assign Branch Admin Modal state (Super Admin exclusive, non-students only)
@@ -189,6 +196,16 @@ export default function SuperAdminBranchDetailPage() {
       openingDate: branchData.openingDate ? String(branchData.openingDate).split('T')[0] : '',
       workingHours: branchData.workingHours || '',
       description: branchData.description || '',
+      paymentUpiId: branchData.paymentUpiId || '',
+      paymentAccountName: branchData.paymentAccountName || '',
+      paymentBankName: branchData.paymentBankName || '',
+      paymentBankBranch: branchData.paymentBankBranch || '',
+      paymentAccountNumber: branchData.paymentAccountNumber || '',
+      paymentIfscCode: branchData.paymentIfscCode || '',
+      bundleDiscountPercent:
+        branchData.bundleDiscountPercent !== undefined && branchData.bundleDiscountPercent !== null
+          ? String(Number(branchData.bundleDiscountPercent))
+          : '10',
     });
     setEditBranchError('');
     setEditBranchSuccess('');
@@ -458,6 +475,11 @@ export default function SuperAdminBranchDetailPage() {
     exams = [],
     payments = [],
     subscriptions = [],
+    branchPlans = [],
+    resolvedPayment,
+    totalRevenue = 0,
+    pendingRevenue = 0,
+    bundleDiscountPercent = 10,
     posts = [],
     omrTemplates = [],
     auditLogs = [],
@@ -741,6 +763,57 @@ export default function SuperAdminBranchDetailPage() {
                   >
                     <FileDown className="w-3 h-3" /> Download Certificate PDF
                   </button>
+                </div>
+              </div>
+            </Card>
+
+            {/* Branch Settlement UPI, Bank Account & Revenue Card */}
+            <Card className="md:col-span-2 bg-gradient-to-br from-emerald-50/60 to-white border-emerald-200 shadow-xs p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 pb-2">
+                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-emerald-700" />
+                  Branch Settlement UPI, Account &amp; Financial Revenue
+                </h3>
+                <Badge variant={resolvedPayment?.isBranchPaymentAccount ? 'success' : 'warning'} size="sm">
+                  {resolvedPayment?.isBranchPaymentAccount ? 'Branch-Specific UPI Active' : 'Global UPI Fallback Active'}
+                </Badge>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-gray-400 block">Active UPI ID</span>
+                  <span className="font-mono font-bold text-emerald-900 break-all">
+                    {resolvedPayment?.payment_upi_id || 'Global Default'}
+                  </span>
+                  <span className="text-[10px] text-gray-500 block mt-0.5">
+                    {resolvedPayment?.isBranchPaymentAccount ? 'Dedicated Branch Account' : 'Branch UPI not set — routed to Global UPI'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-gray-400 block">Account / Bank</span>
+                  <span className="font-semibold text-gray-900 block">
+                    {resolvedPayment?.payment_account_name || name}
+                  </span>
+                  <span className="text-[10px] text-gray-500 font-mono block">
+                    {resolvedPayment?.payment_bank_name ? `${resolvedPayment.payment_bank_name} • ${resolvedPayment.payment_ifsc_code || ''}` : 'Configured via UPI'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-gray-400 block">Verified Revenue</span>
+                  <span className="text-lg font-black text-emerald-700 block">
+                    ₹{Number(totalRevenue || 0).toLocaleString('en-IN')}
+                  </span>
+                  <span className="text-[10px] text-amber-700 block">
+                    Pending: ₹{Number(pendingRevenue || 0).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-gray-400 block">Bundle Discount &amp; Plans</span>
+                  <span className="font-bold text-gray-900 block">
+                    {Number(bundleDiscountPercent ?? 10)}% Instant Discount
+                  </span>
+                  <span className="text-[10px] text-gray-500 block">
+                    {branchPlans.length} Branch Subscription Plan{branchPlans.length === 1 ? '' : 's'}
+                  </span>
                 </div>
               </div>
             </Card>
@@ -1126,26 +1199,37 @@ export default function SuperAdminBranchDetailPage() {
         {/* 6. PAYMENTS & SUBSCRIPTIONS */}
         {(activeTab === 'finance' || activeTab === 'full') && (
           <Card className="bg-white border-gray-200 shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
-                Branch Payment Records ({payments.length})
-              </h3>
+            <div className="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
+                  Branch Payment Records ({payments.length})
+                </h3>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Verified Revenue: <strong className="text-emerald-700">₹{Number(totalRevenue || 0).toLocaleString('en-IN')}</strong>
+                  {' • '}Pending: <strong className="text-amber-700">₹{Number(pendingRevenue || 0).toLocaleString('en-IN')}</strong>
+                  {' • '}Active UPI: <strong className="font-mono text-gray-800">{resolvedPayment?.payment_upi_id || 'Global Default'}</strong>
+                </p>
+              </div>
+              <Badge variant={resolvedPayment?.isBranchPaymentAccount ? 'success' : 'warning'} size="sm">
+                {resolvedPayment?.isBranchPaymentAccount ? 'BRANCH UPI ACTIVE' : 'GLOBAL UPI FALLBACK'}
+              </Badge>
             </div>
             <div className="overflow-x-auto touch-pan-x [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-emerald-600">
               <table className="min-w-max w-full text-left text-xs">
                 <thead className="bg-gray-50 text-gray-500 font-bold uppercase text-[10px]">
                   <tr>
                     <th className="py-2.5 px-4">Student</th>
+                    <th className="py-2.5 px-4">Course / Plan</th>
                     <th className="py-2.5 px-4">Amount</th>
                     <th className="py-2.5 px-4">Transaction ID</th>
-                    <th className="py-2.5 px-4">Method</th>
+                    <th className="py-2.5 px-4">Recipient UPI &amp; Method</th>
                     <th className="py-2.5 px-4">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {payments.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-gray-400">
+                      <td colSpan={6} className="py-8 text-center text-gray-400">
                         No financial records recorded for this branch.
                       </td>
                     </tr>
@@ -1158,9 +1242,29 @@ export default function SuperAdminBranchDetailPage() {
                             <span className="block text-[10px] font-mono text-gray-400">{p.student.studentId}</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-4 font-black text-emerald-700">₹{p.amount}</td>
+                        <td className="py-2.5 px-4">
+                          <span className="font-semibold text-gray-800 block">
+                            {p.course?.name || p.plan?.name || 'Admission Fee'}
+                          </span>
+                          {p.course && p.plan && (
+                            <span className="text-[10px] text-emerald-700">+ {p.plan.name}</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 font-black text-emerald-700">₹{Number(p.amount || 0).toLocaleString('en-IN')}</td>
                         <td className="py-2.5 px-4 font-mono text-gray-600">{p.transactionId || p.paymentReference || 'OFFLINE'}</td>
-                        <td className="py-2.5 px-4 text-gray-500">{p.paymentMethod || 'UPI'}</td>
+                        <td className="py-2.5 px-4 text-gray-600">
+                          <span
+                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded border mr-1.5 ${
+                              p.recipientScope === 'BRANCH'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                : 'bg-blue-50 text-blue-800 border-blue-200'
+                            }`}
+                          >
+                            {p.recipientScope === 'BRANCH' ? 'BRANCH UPI' : 'GLOBAL UPI'}
+                          </span>
+                          <span className="font-mono text-[10px]">{p.recipientUpiId || resolvedPayment?.payment_upi_id || ''}</span>
+                          <span className="block text-[10px] text-gray-400">{p.paymentMethod || 'UPI'}</span>
+                        </td>
                         <td className="py-2.5 px-4">
                           <Badge variant={p.status === 'VERIFIED' ? 'success' : p.status === 'PENDING' ? 'warning' : 'danger'} size="sm">
                             {p.status}
@@ -1628,6 +1732,64 @@ export default function SuperAdminBranchDetailPage() {
               onChange={(e) => setEditBranchForm({ ...editBranchForm, description: e.target.value })}
               className="w-full px-3 py-2 border rounded-lg focus:ring-1 focus:ring-emerald-500"
             />
+          </div>
+
+          <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2.5">
+            <p className="font-bold text-emerald-950 text-[11px] uppercase tracking-wider">
+              Branch Settlement UPI, Account &amp; Bundle Discount (%)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Branch UPI ID</label>
+                <input
+                  type="text"
+                  placeholder="Leave blank to use Global UPI"
+                  value={editBranchForm.paymentUpiId}
+                  onChange={(e) => setEditBranchForm({ ...editBranchForm, paymentUpiId: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg bg-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Instant Bundle Discount (%)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={editBranchForm.bundleDiscountPercent}
+                  onChange={(e) => setEditBranchForm({ ...editBranchForm, bundleDiscountPercent: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg bg-white font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Payee / Account Name</label>
+                <input
+                  type="text"
+                  value={editBranchForm.paymentAccountName}
+                  onChange={(e) => setEditBranchForm({ ...editBranchForm, paymentAccountName: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Bank &amp; IFSC</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="Bank Name"
+                    value={editBranchForm.paymentBankName}
+                    onChange={(e) => setEditBranchForm({ ...editBranchForm, paymentBankName: e.target.value })}
+                    className="w-full px-2.5 py-2 border rounded-lg bg-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="IFSC Code"
+                    value={editBranchForm.paymentIfscCode}
+                    onChange={(e) => setEditBranchForm({ ...editBranchForm, paymentIfscCode: e.target.value.toUpperCase() })}
+                    className="w-full px-2.5 py-2 border rounded-lg bg-white font-mono uppercase"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t">

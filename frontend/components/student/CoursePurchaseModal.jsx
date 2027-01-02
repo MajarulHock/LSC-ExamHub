@@ -71,12 +71,39 @@ export default function CoursePurchaseModal({ isOpen, onClose, course, onSuccess
     setSubmitError('');
     setShowBankFallback(false);
 
-    api.get('/settings')
-      .then((res) => {
-        if (res?.success && res.data) {
-          const s = res.data;
+    Promise.all([
+      api.get('/settings', {}, { bypassCache: true }).catch(() => ({ data: {} })),
+      api.get('/branches/current', {}, { bypassCache: true }).catch(() => ({ data: null })),
+    ])
+      .then(([res, currentBranchRes]) => {
+        const s = res?.data || {};
+        const courseBranch = course?.branch?.paymentUpiId ? course.branch : null;
+        const studentBranch = currentBranchRes?.data?.branch?.paymentUpiId ? currentBranchRes.data.branch : null;
+        const effectiveBranch =
+          course?.scope === 'BRANCH'
+            ? course?.branch || studentBranch
+            : studentBranch;
+        const branchUpi = effectiveBranch?.paymentUpiId ? String(effectiveBranch.paymentUpiId).trim() : '';
+
+        if (branchUpi) {
+          setPaymentSettings({
+            isBranchAccount: true,
+            branchName: effectiveBranch.name || 'Branch Account',
+            payment_qr_code_url: effectiveBranch.paymentQrCodeUrl || '',
+            payment_qr_code_enabled: 'true',
+            payment_dynamic_qr_enabled: effectiveBranch.paymentDynamicQrEnabled === false ? 'false' : 'true',
+            payment_upi_id: branchUpi,
+            payment_account_name: effectiveBranch.paymentAccountName || effectiveBranch.name || s.payment_account_name || '',
+            payment_bank_name: effectiveBranch.paymentBankName || '',
+            payment_branch: effectiveBranch.paymentBankBranch || effectiveBranch.city || '',
+            payment_account_number: effectiveBranch.paymentAccountNumber || '',
+            payment_ifsc_code: effectiveBranch.paymentIfscCode || '',
+          });
+        } else {
           setPaymentSettings((prev) => ({
             ...prev,
+            isBranchAccount: false,
+            branchName: '',
             payment_qr_code_url: s.payment_qr_code_url || prev.payment_qr_code_url,
             payment_qr_code_enabled: s.payment_qr_code_enabled !== undefined ? String(s.payment_qr_code_enabled) : 'true',
             payment_dynamic_qr_enabled: s.payment_dynamic_qr_enabled !== undefined ? String(s.payment_dynamic_qr_enabled) : 'true',
@@ -355,9 +382,16 @@ export default function CoursePurchaseModal({ isOpen, onClose, course, onSuccess
                 </div>
 
                 <div className="flex-1 space-y-2 text-center sm:text-left">
-                  <Badge variant="success" size="sm">
-                    {isDynamicQr ? `Dynamic QR • ₹${finalPayable.toFixed(2)}` : 'Scan & Pay'}
-                  </Badge>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                    <Badge variant="success" size="sm">
+                      {isDynamicQr ? `Dynamic QR • ₹${finalPayable.toFixed(2)}` : 'Scan & Pay'}
+                    </Badge>
+                    <Badge variant={paymentSettings.isBranchAccount ? 'purple' : 'info'} size="sm">
+                      {paymentSettings.isBranchAccount
+                        ? `Branch UPI (${paymentSettings.branchName || 'Branch'})`
+                        : 'Global Institute UPI'}
+                    </Badge>
+                  </div>
                   <p className="font-bold text-gray-900">
                     {isDynamicQr
                       ? `Scan with any UPI app — ₹${finalPayable.toFixed(2)} is pre-filled after your discount.`

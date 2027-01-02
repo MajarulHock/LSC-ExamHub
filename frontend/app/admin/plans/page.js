@@ -8,6 +8,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import notify from '../../../lib/notify';
 import Link from 'next/link';
 import api from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 import Card from '../../../components/ui/Card';
 import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
@@ -53,10 +54,15 @@ function formatDuration(days) {
 }
 
 export default function AdminPlansPage() {
+  const { user } = useAuth();
+  const isGlobalAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(user?.role);
+  const isBranchAdmin = user?.role === 'BRANCH_ADMIN';
   const [plans, setPlans] = useState([]);
+  const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'INACTIVE'
+  const [scopeFilter, setScopeFilter] = useState('ALL'); // 'ALL' | 'GLOBAL' | 'BRANCH'
 
   // Modal States
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -80,6 +86,8 @@ export default function AdminPlansPage() {
     name: '',
     code: '',
     badge: '',
+    scope: isBranchAdmin ? 'BRANCH' : 'GLOBAL',
+    branchId: '',
     ...getInitialPricingFields(null, '999'),
     durationDays: '90',
     maxExams: '50',
@@ -94,7 +102,7 @@ export default function AdminPlansPage() {
   const loadPlans = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/subscription-plans?all=true');
+      const res = await api.get('/subscription-plans?all=true', {}, { bypassCache: true });
       if (res.success && res.data) {
         setPlans(res.data);
       }
@@ -107,7 +115,15 @@ export default function AdminPlansPage() {
 
   useEffect(() => {
     loadPlans();
-  }, []);
+    if (isGlobalAdmin) {
+      api.get('/branches?limit=200').then((res) => {
+        if (res?.success) {
+          const list = Array.isArray(res.data) ? res.data : (res.data?.items || res.data?.branches || []);
+          setBranches(list);
+        }
+      }).catch(() => {});
+    }
+  }, [isGlobalAdmin]);
 
   const filteredPlans = useMemo(() => {
     return plans.filter((p) => {
@@ -120,9 +136,13 @@ export default function AdminPlansPage() {
       const matchesStatus =
         statusFilter === 'ALL' || p.status === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      const matchesScope =
+        scopeFilter === 'ALL' ||
+        (scopeFilter === 'GLOBAL' ? p.scope !== 'BRANCH' : p.scope === 'BRANCH');
+
+      return matchesSearch && matchesStatus && matchesScope;
     });
-  }, [plans, searchQuery, statusFilter]);
+  }, [plans, searchQuery, statusFilter, scopeFilter]);
 
   const stats = useMemo(() => {
     const total = plans.length;
@@ -145,6 +165,8 @@ export default function AdminPlansPage() {
         name: form.name.trim(),
         code: form.code && form.code.trim() ? form.code.trim() : undefined,
         badge: form.badge && form.badge.trim() ? form.badge.trim() : null,
+        scope: isBranchAdmin ? 'BRANCH' : (form.scope || 'GLOBAL'),
+        ...(isGlobalAdmin && form.scope === 'BRANCH' && form.branchId ? { branchId: parseInt(form.branchId, 10) } : {}),
         ...pricingCheck.payload,
         price: parseFloat(form.price) || 0,
         durationDays: parseInt(form.durationDays, 10) || 30,
@@ -395,25 +417,48 @@ export default function AdminPlansPage() {
           />
         </div>
 
-        <div className="flex items-center gap-1.5 self-start sm:self-auto text-xs bg-gray-50 p-1 rounded-lg border border-gray-200">
-          {[
-            { label: 'All Plans', val: 'ALL' },
-            { label: 'Active', val: 'ACTIVE' },
-            { label: 'Inactive', val: 'INACTIVE' },
-          ].map((item) => (
-            <button
-              key={item.val}
-              type="button"
-              onClick={() => setStatusFilter(item.val)}
-              className={`px-3 py-1 rounded-md font-semibold transition-all ${
-                statusFilter === item.val
-                  ? 'bg-white text-emerald-800 shadow-xs border border-gray-200'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div className="flex items-center gap-1 text-xs bg-gray-50 p-1 rounded-lg border border-gray-200">
+            {[
+              { label: 'All Scopes', val: 'ALL' },
+              { label: 'Global', val: 'GLOBAL' },
+              { label: 'Branch Plans', val: 'BRANCH' },
+            ].map((item) => (
+              <button
+                key={item.val}
+                type="button"
+                onClick={() => setScopeFilter(item.val)}
+                className={`px-2.5 py-1 rounded-md font-semibold transition-all ${
+                  scopeFilter === item.val
+                    ? 'bg-purple-700 text-white shadow-xs'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs bg-gray-50 p-1 rounded-lg border border-gray-200">
+            {[
+              { label: 'All Plans', val: 'ALL' },
+              { label: 'Active', val: 'ACTIVE' },
+              { label: 'Inactive', val: 'INACTIVE' },
+            ].map((item) => (
+              <button
+                key={item.val}
+                type="button"
+                onClick={() => setStatusFilter(item.val)}
+                className={`px-3 py-1 rounded-md font-semibold transition-all ${
+                  statusFilter === item.val
+                    ? 'bg-white text-emerald-800 shadow-xs border border-gray-200'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -523,6 +568,15 @@ export default function AdminPlansPage() {
                       />
                       <span className="font-mono text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded border border-gray-200">
                         {plan.code}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          plan.scope === 'BRANCH'
+                            ? 'bg-purple-50 text-purple-800 border-purple-200'
+                            : 'bg-blue-50 text-blue-800 border-blue-200'
+                        }`}
+                      >
+                        {plan.scope === 'BRANCH' ? (plan.branch?.name ? `Branch: ${plan.branch.name}` : 'Branch Plan') : 'Global Plan'}
                       </span>
                       {plan.badge && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full shadow-xs">
@@ -661,6 +715,47 @@ export default function AdminPlansPage() {
       >
         <form onSubmit={handleCreatePlan} className="space-y-4 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Plan Scope
+              </label>
+              {isBranchAdmin ? (
+                <div className="p-2.5 rounded-lg border border-purple-200 bg-purple-50 text-purple-900 font-semibold">
+                  Branch Exclusive Plan (Your Branch Only)
+                </div>
+              ) : (
+                <select
+                  value={form.scope || 'GLOBAL'}
+                  onChange={(e) => setForm({ ...form, scope: e.target.value, branchId: '' })}
+                  className="w-full p-2.5 rounded-lg border border-gray-300 text-xs bg-white font-semibold"
+                >
+                  <option value="GLOBAL">GLOBAL (Available across platform)</option>
+                  <option value="BRANCH">BRANCH (Specific Branch Only)</option>
+                </select>
+              )}
+            </div>
+
+            {isGlobalAdmin && form.scope === 'BRANCH' && (
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  Target Branch <span className="text-red-500">*</span>
+                </label>
+                <select
+                  required
+                  value={form.branchId}
+                  onChange={(e) => setForm({ ...form, branchId: e.target.value })}
+                  className="w-full p-2.5 rounded-lg border border-gray-300 text-xs bg-white font-semibold"
+                >
+                  <option value="" disabled>Select Branch...</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={String(b.id)}>
+                      {b.name} ({b.branchCode})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label className="block font-bold text-gray-700 mb-1">
                 Plan Name <span className="text-red-500">*</span>

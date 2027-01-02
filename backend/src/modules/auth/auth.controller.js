@@ -11,6 +11,10 @@ const { ensureCompressedDocument, deleteUploadedFileIfLocal, isImageFile } = req
 const { syncStudentSubscriptions } = require('../subscriptions/subscription.service');
 const { withTransactionIdLock, assertUniqueTransactionId } = require('../../utils/paymentSecurity');
 const { isCourseAllowedForBranch } = require('../branches/branchCourse.service');
+const {
+  getGlobalPaymentSettings,
+  resolveBranchPaymentCoordinates,
+} = require('../../utils/paymentRouting');
 
 /**
  * Register a new student account
@@ -151,6 +155,15 @@ async function register(req, res, next) {
     }
 
     // Validate submitted payment amount up front to reject negative or tampered underpayments
+    const globalPaymentSettings = await getGlobalPaymentSettings(prisma);
+    const branchBundleDiscountPct =
+      bExists?.bundleDiscountPercent !== undefined && bExists?.bundleDiscountPercent !== null
+        ? Number(bExists.bundleDiscountPercent)
+        : globalPaymentSettings.global_bundle_discount_percent ?? 10;
+    const effectiveDiscountPct = Number.isFinite(branchBundleDiscountPct)
+      ? Math.max(0, Math.min(100, branchBundleDiscountPct))
+      : 10;
+
     if (amount !== undefined && amount !== null && amount !== '') {
       const checkAmt = parseFloat(amount);
       if (!Number.isFinite(checkAmt) || checkAmt < 0) {
@@ -164,9 +177,11 @@ async function register(req, res, next) {
         const prePlan = await prisma.subscriptionPlan.findUnique({ where: { id: parsedPlanId } });
         if (prePlan) {
           const planPrice = parseFloat(prePlan.price) || 0;
-          const minExpected = enrollmentType === 'EXAM_ONLY'
-            ? planPrice - 0.01
-            : Math.max(0, planPrice * 0.9 - 1);
+          const courseFee = cExists ? parseFloat(cExists.price) || 0 : 0;
+          const subtotalCalc = enrollmentType === 'EXAM_ONLY' ? planPrice : courseFee + planPrice;
+          const expectedDiscount =
+            enrollmentType === 'EXAM_ONLY' ? 0 : Math.round(subtotalCalc * (effectiveDiscountPct / 100));
+          const minExpected = Math.max(0, subtotalCalc - expectedDiscount - 1);
           if (checkAmt < minExpected) {
             return res.status(400).json({
               success: false,
@@ -354,16 +369,31 @@ async function register(req, res, next) {
             });
           }
 
+          // Resolve payment UPI routing (branch UPI if set on selected branch for branch course/admission; global UPI fallback otherwise)
+          const branchPaymentTarget = resolveBranchPaymentCoordinates(bExists, globalPaymentSettings);
+
           // 2. Handle Payment & Subscription based on the 3 options
-          // Option 1: Full Admission with Online Exams (10% instant discount)
+          // Option 1: Full Admission with Online Exams (branch-configured instant discount)
           if (isFullAdmission && parsedPlanId) {
             selectedPlan = await tx.subscriptionPlan.findUnique({
               where: { id: parsedPlanId },
+              include: { branch: true },
             });
 
             if (selectedPlan) {
               paymentReference = await generatePaymentReference();
-              const paymentAmount = amount ? parseFloat(amount) : parseFloat(selectedPlan.price);
+              const fullTarget =
+                selectedPlan.scope === 'BRANCH' && selectedPlan.branch
+                  ? resolveBranchPaymentCoordinates(selectedPlan.branch, globalPaymentSettings)
+                  : branchPaymentTarget;
+              const origCourseFee = cExists ? parseFloat(cExists.price) || 0 : 0;
+              const origPlanFee = parseFloat(selectedPlan.price) || 0;
+              const subtotalFee = origCourseFee + origPlanFee;
+              const computedDiscount = Math.round(subtotalFee * (effectiveDiscountPct / 100));
+              const paymentAmount =
+                amount !== undefined && amount !== ''
+                  ? parseFloat(amount)
+                  : Math.max(0, subtotalFee - computedDiscount);
 
               const payment = await tx.payment.create({
                 data: {
@@ -372,13 +402,17 @@ async function register(req, res, next) {
                   branchId: validBranchId,
                   courseId: validCourseId || null,
                   planId: selectedPlan.id,
+                  originalAmount: subtotalFee,
+                  discountAmount: computedDiscount,
                   amount: paymentAmount,
                   paymentMethod: paymentMethod.trim(),
                   transactionId: finalTxn,
+                  recipientScope: fullTarget.recipientScope,
+                  recipientUpiId: fullTarget.payment_upi_id || null,
                   paymentDate: new Date(),
                   proofFile,
                   status: 'PENDING',
-                  internalNotes: 'Full Admission + Online Exam Fees (10% Instant Discount Applied).',
+                  internalNotes: `Full Admission + Online Exam Fees (${effectiveDiscountPct}% Instant Discount Applied).`,
                 },
               });
 
@@ -406,10 +440,15 @@ async function register(req, res, next) {
           else if (isExamOnly && parsedPlanId) {
             selectedPlan = await tx.subscriptionPlan.findUnique({
               where: { id: parsedPlanId },
+              include: { branch: true },
             });
 
             if (selectedPlan) {
               paymentReference = await generatePaymentReference();
+              const planTarget =
+                selectedPlan.scope === 'BRANCH'
+                  ? resolveBranchPaymentCoordinates(selectedPlan.branch || bExists, globalPaymentSettings)
+                  : resolveBranchPaymentCoordinates(null, globalPaymentSettings);
               const paymentAmount = amount ? parseFloat(amount) : parseFloat(selectedPlan.price);
 
               const payment = await tx.payment.create({
@@ -419,13 +458,17 @@ async function register(req, res, next) {
                   branchId: validBranchId,
                   courseId: validCourseId || null,
                   planId: selectedPlan.id,
+                  originalAmount: parseFloat(selectedPlan.price) || paymentAmount,
+                  discountAmount: 0,
                   amount: paymentAmount,
                   paymentMethod: paymentMethod.trim(),
                   transactionId: finalTxn,
+                  recipientScope: planTarget.recipientScope,
+                  recipientUpiId: planTarget.payment_upi_id || null,
                   paymentDate: new Date(),
                   proofFile,
                   status: 'PENDING',
-                  internalNotes: 'Online Examination Subscription Fee Only.',
+                  internalNotes: `Online Examination Subscription Fee Only (${planTarget.recipientScope} UPI).`,
                 },
               });
 
@@ -460,13 +503,17 @@ async function register(req, res, next) {
                 branchId: validBranchId,
                 courseId: validCourseId || null,
                 planId: parsedPlanId || null,
+                originalAmount: cExists ? parseFloat(cExists.price) || paymentAmount : paymentAmount,
+                discountAmount: 0,
                 amount: paymentAmount,
                 paymentMethod: paymentMethod.trim(),
                 transactionId: finalTxn,
+                recipientScope: branchPaymentTarget.recipientScope,
+                recipientUpiId: branchPaymentTarget.payment_upi_id || null,
                 paymentDate: new Date(),
                 proofFile,
                 status: 'PENDING',
-                internalNotes: 'Course Enrollment Fee Only (Materials & Classes).',
+                internalNotes: `Course Enrollment Fee Only (${branchPaymentTarget.recipientScope} UPI).`,
               },
             });
           }
@@ -543,7 +590,9 @@ async function register(req, res, next) {
 
     let responseMessage = '';
     if (isFullAdmission) {
-      responseMessage = 'Student registration and fee payment (with 10% instant discount) submitted successfully and is pending administrative verification.';
+      responseMessage = effectiveDiscountPct > 0
+        ? `Student registration and fee payment (with ${effectiveDiscountPct}% instant discount) submitted successfully and is pending administrative verification.`
+        : 'Student registration and fee payment submitted successfully and is pending administrative verification.';
     } else if (isExamOnly) {
       responseMessage = 'Student registration and online exam subscription fee payment submitted successfully and is pending administrative verification.';
     } else {

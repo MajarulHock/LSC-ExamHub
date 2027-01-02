@@ -22,6 +22,10 @@ const {
   isCourseAllowedForBranch,
 } = require('../branches/branchCourse.service');
 const { getOrSet, invalidateNamespace } = require('../../utils/cacheService');
+const {
+  getGlobalPaymentSettings,
+  resolveBranchPaymentCoordinates,
+} = require('../../utils/paymentRouting');
 
 /**
  * Get all courses
@@ -118,7 +122,20 @@ async function getAllCourses(req, res, next) {
           orderBy: { createdAt: 'desc' },
           include: {
             branch: {
-              select: { id: true, name: true, branchCode: true },
+              select: {
+                id: true,
+                name: true,
+                branchCode: true,
+                paymentUpiId: true,
+                paymentAccountName: true,
+                paymentBankName: true,
+                paymentBankBranch: true,
+                paymentAccountNumber: true,
+                paymentIfscCode: true,
+                paymentQrCodeUrl: true,
+                paymentDynamicQrEnabled: true,
+                bundleDiscountPercent: true,
+              },
             },
             subjects: {
               select: { id: true, name: true, code: true, _count: { select: { chapters: true } } },
@@ -800,6 +817,7 @@ async function enrollCourse(req, res, next) {
 
     const course = await prisma.course.findUnique({
       where: { id: courseId },
+      include: { branch: true },
     });
 
     if (!course || course.status !== 'ACTIVE') {
@@ -944,7 +962,15 @@ async function enrollCourse(req, res, next) {
         proofFile = compressedProof?.urlPath || null;
       }
 
-      const studentBranchId = req.student.branchId || req.user.branchId || null;
+      const studentBranchId = course.scope === 'BRANCH' && course.branchId ? course.branchId : (req.student.branchId || req.user.branchId || null);
+      const globalSettings = await getGlobalPaymentSettings(prisma);
+      const branchForPayment =
+        course.scope === 'BRANCH'
+          ? course.branch || (studentBranchId ? await prisma.branch.findUnique({ where: { id: studentBranchId } }) : null)
+          : studentBranchId
+          ? await prisma.branch.findUnique({ where: { id: studentBranchId } })
+          : null;
+      const resolvedPayment = resolveBranchPaymentCoordinates(branchForPayment, globalSettings);
 
       let createdPayment;
       try {
@@ -970,7 +996,7 @@ async function enrollCourse(req, res, next) {
               redemptionRecord = redeemed.redemption;
             }
 
-            const noteParts = [`Course Purchase: ${course.name} (${course.code})`];
+            const noteParts = [`Course Purchase (${resolvedPayment.recipientScope} UPI): ${course.name} (${course.code})`];
             if (validatedCouponInfo) {
               noteParts.push(
                 `Coupon ${validatedCouponInfo.coupon.code} applied (-₹${discountAmount.toFixed(2)} off ₹${originalPrice.toFixed(2)})`
@@ -990,6 +1016,8 @@ async function enrollCourse(req, res, next) {
                 amount: finalPayable,
                 paymentMethod: String(paymentMethod || 'UPI').trim(),
                 transactionId: finalTxn,
+                recipientScope: resolvedPayment.recipientScope,
+                recipientUpiId: resolvedPayment.payment_upi_id || null,
                 paymentDate: new Date(),
                 proofFile,
                 status: 'PENDING',

@@ -22,38 +22,108 @@ const {
   ensurePricingSchema,
   parseExtendedPricing,
 } = require('../../utils/pricingHelper');
+const { ensureFullSchemaSync } = require('../../utils/schemaSync');
+const {
+  getGlobalPaymentSettings,
+  resolveBranchPaymentCoordinates,
+} = require('../../utils/paymentRouting');
+const { invalidateNamespace } = require('../../utils/cacheService');
 
 /**
- * Get all available subscription plans
+ * Get all available subscription plans (supports ?branchId=<id>&scope=BRANCH|GLOBAL)
  */
 async function getSubscriptionPlans(req, res, next) {
   try {
+    await ensureFullSchemaSync(prisma);
     await ensurePricingSchema();
-    const isAdmin = req.user && ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    const isGlobalAdmin = req.user && ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    const isBranchAdmin = req.user && req.user.role === 'BRANCH_ADMIN';
+    const userBranchId = req.user?.branchId || req.user?.adminProfile?.branchId || null;
     const includeInactive = req.query.all === 'true' || req.query.includeInactive === 'true';
 
-    const where = {};
-    if (!isAdmin || !includeInactive) {
-      where.status = 'ACTIVE';
+    const requestedBranchId = req.query.branchId && !isNaN(parseInt(req.query.branchId, 10))
+      ? parseInt(req.query.branchId, 10)
+      : null;
+    const requestedScope = req.query.scope ? String(req.query.scope).toUpperCase() : null;
+
+    const andFilters = [];
+    if (!(isGlobalAdmin || isBranchAdmin) || !includeInactive) {
+      andFilters.push({ status: 'ACTIVE' });
     }
 
-    const plans = await prisma.subscriptionPlan.findMany({
-      where,
-      include: {
-        _count: {
-          select: {
-            subscriptions: true,
-            payments: true,
+    if (requestedScope === 'GLOBAL') {
+      andFilters.push({ scope: 'GLOBAL' });
+    } else if (requestedScope === 'BRANCH' && (requestedBranchId || userBranchId)) {
+      andFilters.push({ scope: 'BRANCH', branchId: requestedBranchId || userBranchId });
+    } else if (requestedBranchId) {
+      andFilters.push({
+        OR: [
+          { scope: 'BRANCH', branchId: requestedBranchId },
+          { scope: 'GLOBAL' },
+        ],
+      });
+    } else if (isBranchAdmin && userBranchId && includeInactive) {
+      andFilters.push({
+        OR: [
+          { scope: 'BRANCH', branchId: userBranchId },
+          { scope: 'GLOBAL' },
+        ],
+      });
+    } else if (req.user?.role === 'STUDENT' && req.student?.branchId) {
+      andFilters.push({
+        OR: [
+          { scope: 'BRANCH', branchId: req.student.branchId },
+          { scope: 'GLOBAL' },
+        ],
+      });
+    }
+
+    const where = andFilters.length > 0 ? { AND: andFilters } : {};
+
+    const [plans, globalSettings] = await Promise.all([
+      prisma.subscriptionPlan.findMany({
+        where,
+        include: {
+          branch: {
+            select: {
+              id: true,
+              name: true,
+              branchCode: true,
+              paymentUpiId: true,
+              paymentAccountName: true,
+              paymentBankName: true,
+              paymentBankBranch: true,
+              paymentAccountNumber: true,
+              paymentIfscCode: true,
+              paymentQrCodeUrl: true,
+              paymentDynamicQrEnabled: true,
+              bundleDiscountPercent: true,
+            },
+          },
+          _count: {
+            select: {
+              subscriptions: true,
+              payments: true,
+            },
           },
         },
-      },
-      orderBy: { price: 'asc' },
-    });
+        orderBy: [{ scope: 'asc' }, { price: 'asc' }],
+      }),
+      getGlobalPaymentSettings(prisma),
+    ]);
+
+    const enrichedPlans = plans.map((p) => ({
+      ...p,
+      resolvedPayment:
+        p.scope === 'BRANCH' && p.branch
+          ? resolveBranchPaymentCoordinates(p.branch, globalSettings)
+          : resolveBranchPaymentCoordinates(null, globalSettings),
+    }));
 
     return res.status(200).json({
       success: true,
       message: 'Subscription plans retrieved.',
-      data: plans,
+      data: enrichedPlans,
     });
   } catch (error) {
     next(error);
@@ -86,6 +156,7 @@ async function submitPayment(req, res, next) {
 
     const plan = await prisma.subscriptionPlan.findUnique({
       where: { id: parseInt(planId, 10) },
+      include: { branch: true },
     });
 
     if (!plan) {
@@ -93,6 +164,14 @@ async function submitPayment(req, res, next) {
         success: false,
         message: 'Subscription plan not found.',
         code: 'PLAN_NOT_FOUND',
+      });
+    }
+
+    if (plan.scope === 'BRANCH' && plan.branchId && req.student.branchId && plan.branchId !== req.student.branchId) {
+      return res.status(403).json({
+        success: false,
+        message: 'This subscription plan belongs exclusively to another branch.',
+        code: 'CROSS_BRANCH_DENIED',
       });
     }
 
@@ -141,6 +220,13 @@ async function submitPayment(req, res, next) {
     }
 
     const studentBranchId = req.student.branchId || req.user.branchId || null;
+    const targetBranchId = plan.scope === 'BRANCH' && plan.branchId ? plan.branchId : studentBranchId;
+    const globalSettings = await getGlobalPaymentSettings(prisma);
+    const branchObjForPayment =
+      plan.scope === 'BRANCH'
+        ? plan.branch || (targetBranchId ? await prisma.branch.findUnique({ where: { id: targetBranchId } }) : null)
+        : null;
+    const resolvedPayment = resolveBranchPaymentCoordinates(branchObjForPayment, globalSettings);
 
     // Serialize identical-UTR checks through atomic commit and enforce duplicate guard
     let payment;
@@ -157,11 +243,13 @@ async function submitPayment(req, res, next) {
             data: {
               paymentReference,
               studentId: req.student.id,
-              branchId: studentBranchId,
+              branchId: targetBranchId,
               planId: plan.id,
               amount: parsedAmount,
               paymentMethod: paymentMethod.trim(),
               transactionId: finalTxn,
+              recipientScope: resolvedPayment.recipientScope,
+              recipientUpiId: resolvedPayment.payment_upi_id || null,
               paymentDate: paymentDate ? new Date(paymentDate) : new Date(),
               proofFile,
               status: 'PENDING',
@@ -178,7 +266,7 @@ async function submitPayment(req, res, next) {
           const createdSub = await tx.subscription.create({
             data: {
               studentId: req.student.id,
-              branchId: studentBranchId,
+              branchId: targetBranchId,
               planId: plan.id,
               startDate,
               endDate,
@@ -204,21 +292,30 @@ async function submitPayment(req, res, next) {
     }
     const paymentReference = payment.paymentReference;
 
-    // Notify administrators
+    // Notify administrators (Global + Branch Admin)
     const admins = await prisma.user.findMany({
-      where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
+      where: {
+        OR: [
+          { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
+          ...(targetBranchId ? [{ role: 'BRANCH_ADMIN', branchId: targetBranchId }] : []),
+        ],
+        status: 'ACTIVE',
+      },
       select: { id: true },
     });
 
     await prisma.notification.createMany({
       data: admins.map((admin) => ({
         userId: admin.id,
+        branchId: targetBranchId,
         title: 'New Subscription Payment Pending Verification',
-        message: `Student ${req.student.fullName} (${req.student.studentId}) submitted payment ${paymentReference} of ₹${payment.amount} for plan ${plan.name} (Temp Sub: ${tempSubscriptionId}).`,
+        message: `Student ${req.student.fullName} (${req.student.studentId}) submitted payment ${paymentReference} of ₹${payment.amount} for plan ${plan.name} (UPI: ${resolvedPayment.payment_upi_id || 'N/A'}, Temp Sub: ${tempSubscriptionId}).`,
         type: 'INFO',
         link: '/admin/payments',
       })),
     });
+
+    await invalidateNamespace('branches').catch(() => {});
 
     return res.status(201).json({
       success: true,
@@ -664,6 +761,7 @@ async function rejectPayment(req, res, next) {
  */
 async function createSubscriptionPlan(req, res, next) {
   try {
+    await ensureFullSchemaSync(prisma);
     await ensurePricingSchema();
     const {
       name,
@@ -676,7 +774,38 @@ async function createSubscriptionPlan(req, res, next) {
       maxExams,
       features,
       status,
+      scope,
+      branchId,
     } = req.body;
+
+    const isBranchAdmin = req.user.role === 'BRANCH_ADMIN';
+    const actorBranchId = req.user.branchId || req.user.adminProfile?.branchId || null;
+    if (isBranchAdmin && !actorBranchId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Branch Admin account is not linked to any branch.',
+        code: 'NO_BRANCH_ASSIGNMENT',
+      });
+    }
+
+    const effectiveScope = isBranchAdmin
+      ? 'BRANCH'
+      : String(scope || 'GLOBAL').toUpperCase() === 'BRANCH'
+      ? 'BRANCH'
+      : 'GLOBAL';
+    const effectiveBranchId = isBranchAdmin
+      ? actorBranchId
+      : effectiveScope === 'BRANCH' && branchId && !isNaN(parseInt(branchId, 10))
+      ? parseInt(branchId, 10)
+      : null;
+
+    if (effectiveScope === 'BRANCH' && !effectiveBranchId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Branch ID is required for branch-scoped subscription plans.',
+        code: 'VALIDATION_ERROR',
+      });
+    }
 
     if (!name || price === undefined || !durationDays) {
       return res.status(400).json({
@@ -737,6 +866,8 @@ async function createSubscriptionPlan(req, res, next) {
         code: planCode,
         badge: badge && badge.trim() ? badge.trim() : null,
         description: description ? description.trim() : null,
+        scope: effectiveScope,
+        branchId: effectiveBranchId,
         price: sanitizedPrice,
         ...extPricing.data,
         durationDays: sanitizedDuration,
@@ -745,7 +876,12 @@ async function createSubscriptionPlan(req, res, next) {
         features: formattedFeatures ? formattedFeatures.trim() : null,
         status: status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       },
+      include: {
+        branch: { select: { id: true, name: true, branchCode: true } },
+      },
     });
+
+    await invalidateNamespace('branches').catch(() => {});
 
     await recordAudit({
       actorId: req.user.id,
@@ -793,6 +929,17 @@ async function updateSubscriptionPlan(req, res, next) {
         message: 'Subscription plan not found.',
         code: 'NOT_FOUND',
       });
+    }
+
+    if (req.user.role === 'BRANCH_ADMIN') {
+      const actorBranchId = req.user.branchId || req.user.adminProfile?.branchId || null;
+      if (plan.scope !== 'BRANCH' || !actorBranchId || plan.branchId !== actorBranchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. You can only modify subscription plans created for your own branch.',
+          code: 'CROSS_BRANCH_DENIED',
+        });
+      }
     }
 
     const {
@@ -930,6 +1077,17 @@ async function deleteSubscriptionPlan(req, res, next) {
         message: 'Subscription plan not found.',
         code: 'NOT_FOUND',
       });
+    }
+
+    if (req.user.role === 'BRANCH_ADMIN') {
+      const actorBranchId = req.user.branchId || req.user.adminProfile?.branchId || null;
+      if (plan.scope !== 'BRANCH' || !actorBranchId || plan.branchId !== actorBranchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. You can only delete subscription plans created for your own branch.',
+          code: 'CROSS_BRANCH_DENIED',
+        });
+      }
     }
 
     const forceDelete = req.query.force === 'true' && req.user && ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);

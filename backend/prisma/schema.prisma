@@ -420,27 +420,31 @@ enum PaymentStatus {
 }
 
 model SubscriptionPlan {
-  id             Int          @id @default(autoincrement())
-  name           String
-  code           String       @unique
-  badge          String?      // e.g. "Most Valuable", "Most Popular", "Best Value"
-  description       String?      @db.Text
-  price             Decimal      @db.Decimal(10, 2)
-  originalPrice     Decimal?     @db.Decimal(10, 2)
+  id                Int           @id @default(autoincrement())
+  name              String
+  code              String        @unique
+  badge             String?       // e.g. "Most Valuable", "Most Popular", "Best Value"
+  description       String?       @db.Text
+  scope             ResourceScope @default(GLOBAL)
+  branchId          Int?
+  branch            Branch?       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  price             Decimal       @db.Decimal(10, 2)
+  originalPrice     Decimal?      @db.Decimal(10, 2)
   customPriceLabel  String?
-  customPriceAmount Decimal?     @db.Decimal(10, 2)
-  showCustomPrice   Boolean      @default(false)
+  customPriceAmount Decimal?      @db.Decimal(10, 2)
+  showCustomPrice   Boolean       @default(false)
   durationDays      Int
-  hasNotesAccess Boolean      @default(true)
-  maxExams       Int          @default(100)
-  features       String?      @db.Text // JSON or comma-separated list
-  status         EntityStatus @default(ACTIVE)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  hasNotesAccess    Boolean       @default(true)
+  maxExams          Int           @default(100)
+  features          String?       @db.Text // JSON or comma-separated list
+  status            EntityStatus  @default(ACTIVE)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   subscriptions  Subscription[]
   payments       Payment[]
 
+  @@index([scope, branchId, status])
   @@map("subscription_plans")
 }
 
@@ -485,6 +489,8 @@ model Payment {
   amount           Decimal        @db.Decimal(10, 2)
   paymentMethod    String         // UPI, Bank Transfer, Cash, Card
   transactionId    String?        // Bank / UPI ref
+  recipientScope   String         @default("GLOBAL") // BRANCH | GLOBAL
+  recipientUpiId   String?        // Snapshot of UPI ID where payment was routed
   paymentDate      DateTime       @default(now())
   proofFile        String?        // Uploaded screenshot / receipt
   status           PaymentStatus  @default(PENDING)
@@ -1356,6 +1362,15 @@ model Branch {
   status                     BranchStatus @default(ACTIVE)
   restrictGlobalCourses      Boolean      @default(true)
   allowGlobalCourseSelection Boolean      @default(true)
+  paymentUpiId               String?
+  paymentAccountName         String?
+  paymentBankName            String?
+  paymentBankBranch          String?
+  paymentAccountNumber       String?
+  paymentIfscCode            String?
+  paymentQrCodeUrl           String?
+  paymentDynamicQrEnabled    Boolean      @default(true)
+  bundleDiscountPercent      Decimal      @default(10.00) @db.Decimal(5, 2)
   createdBy                  Int?
   creator                    User?        @relation("BranchCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   createdAt                  DateTime     @default(now())
@@ -1380,6 +1395,7 @@ model Branch {
   branchRequests     BranchRequest[]
   coupons            Coupon[]
   branchGlobalCourses BranchGlobalCourse[]
+  subscriptionPlans  SubscriptionPlan[]
 
   @@map("branches")
 }

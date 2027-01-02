@@ -21,10 +21,10 @@ router.post('/webhook/:provider', subController.handlePaymentWebhook);
 // Protected routes
 router.use(authenticate);
 
-// Admin Subscription Plan CRUD routes
-router.post('/plans', authorize(['SUPER_ADMIN', 'ADMIN']), subController.createSubscriptionPlan);
-router.put('/plans/:id', authorize(['SUPER_ADMIN', 'ADMIN']), subController.updateSubscriptionPlan);
-router.delete('/plans/:id', authorize(['SUPER_ADMIN', 'ADMIN']), subController.deleteSubscriptionPlan);
+// Admin & Branch Admin Subscription Plan CRUD routes
+router.post('/plans', authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN']), subController.createSubscriptionPlan);
+router.put('/plans/:id', authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN']), subController.updateSubscriptionPlan);
+router.delete('/plans/:id', authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN']), subController.deleteSubscriptionPlan);
 
 // Student payment submission and status
 router.post('/payments', upload.single('paymentProof'), subController.submitPayment);

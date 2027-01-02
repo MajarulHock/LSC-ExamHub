@@ -1182,6 +1182,128 @@ export default function BranchAdminDashboardPage() {
         </Card>
       </div>
 
+      {/* LIVE BRANCH PAYMENTS, UPI & REVENUE LEDGER */}
+      {(() => {
+        const branchPayments = Array.isArray(data?.branchPayments) ? data.branchPayments : [];
+        const resolvedPay = data?.resolvedPayment || branch?.resolvedPayment || {};
+        const verifiedRevenue = Number(metrics?.verifiedRevenue || metrics?.payments?.verifiedRevenue || 0);
+        const pendingRevenue = Number(metrics?.pendingRevenue || metrics?.payments?.pendingRevenue || 0);
+        const verifiedCount = Number(metrics?.verifiedPayments || metrics?.payments?.verified || 0);
+        const pendingPayCount = Number(metrics?.pendingPayments || metrics?.payments?.pending || 0);
+
+        return (
+          <Card className="bg-white border-gray-200 shadow-xs overflow-hidden">
+            <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
+                  <CreditCard className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
+                      Branch Payments &amp; Settlement UPI Ledger
+                    </h3>
+                    <Badge variant={resolvedPay?.isBranchPaymentAccount ? 'success' : 'warning'} size="sm">
+                      {resolvedPay?.isBranchPaymentAccount
+                        ? `Branch UPI: ${resolvedPay.payment_upi_id}`
+                        : `Global UPI Fallback: ${resolvedPay?.payment_upi_id || 'Default'}`}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    Every branch-specific fee submission • Verified: <strong>₹{verifiedRevenue.toLocaleString('en-IN')}</strong> ({verifiedCount}) • Pending: <strong>₹{pendingRevenue.toLocaleString('en-IN')}</strong> ({pendingPayCount}) • Bundle Discount: <strong>{Number(branch?.bundleDiscountPercent ?? 10)}%</strong>
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Link href="/admin/branch-settings">
+                  <Button variant="outline" size="xs">
+                    Configure UPI &amp; Discount
+                  </Button>
+                </Link>
+                <Link href="/admin/payments">
+                  <Button size="xs" className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1">
+                    Verify Payments <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+
+            {branchPayments.length === 0 ? (
+              <div className="p-6 text-center text-xs text-gray-500">
+                No branch-specific payments recorded yet. All student course and subscription fee submissions for {branch?.name || 'your branch'} will appear here live.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs min-w-[740px]">
+                  <thead className="bg-gray-50 text-gray-500 font-bold uppercase text-[10px]">
+                    <tr>
+                      <th className="py-2.5 px-4">Reference &amp; Date</th>
+                      <th className="py-2.5 px-4">Student</th>
+                      <th className="py-2.5 px-4">Course / Plan</th>
+                      <th className="py-2.5 px-4">Amount</th>
+                      <th className="py-2.5 px-4">Recipient UPI &amp; Method</th>
+                      <th className="py-2.5 px-4">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {branchPayments.map((pm) => (
+                      <tr key={pm.id} className="hover:bg-gray-50/80 transition-colors">
+                        <td className="py-2.5 px-4 whitespace-nowrap">
+                          <span className="font-mono font-bold text-emerald-800 block">{pm.paymentReference}</span>
+                          <span className="text-[10px] text-gray-400">{new Date(pm.createdAt).toLocaleDateString()}</span>
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span className="font-bold text-gray-900 block">{pm.student?.fullName || 'Student'}</span>
+                          <span className="text-[10px] font-mono text-gray-500">{pm.student?.studentId || ''}</span>
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span className="font-semibold text-gray-800 block">
+                            {pm.course?.name || pm.plan?.name || 'Admission Fee'}
+                          </span>
+                          {pm.course && pm.plan && (
+                            <span className="text-[10px] text-emerald-700">+ {pm.plan.name}</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 font-black text-gray-900 whitespace-nowrap">
+                          ₹{Number(pm.amount || 0).toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                                pm.recipientScope === 'BRANCH'
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  : 'bg-blue-50 text-blue-800 border-blue-200'
+                              }`}
+                            >
+                              {pm.recipientScope === 'BRANCH' ? 'BRANCH UPI' : 'GLOBAL UPI'}
+                            </span>
+                            {pm.recipientUpiId && (
+                              <span className="font-mono text-[10px] text-gray-600">{pm.recipientUpiId}</span>
+                            )}
+                          </div>
+                          <span className="text-[10px] text-gray-400 block mt-0.5">
+                            {pm.paymentMethod}{pm.transactionId ? ` • UTR: ${pm.transactionId}` : ''}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 whitespace-nowrap">
+                          <Badge
+                            variant={pm.status === 'VERIFIED' ? 'success' : pm.status === 'PENDING' ? 'warning' : 'danger'}
+                            size="sm"
+                          >
+                            {pm.status}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        );
+      })()}
+
       {/* LIVE BRANCH PERSONNEL & ROLE RECORDS */}
       {(() => {
         const personnelRecords = [

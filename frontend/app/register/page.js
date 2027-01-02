@@ -460,6 +460,7 @@ export default function RegisterPage() {
   const [allCourses, setAllCourses] = useState([]);
   const [academicClasses, setAcademicClasses] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [useGlobalSubscription, setUseGlobalSubscription] = useState(false);
   const [proofFile, setProofFile] = useState(null);
   const [proofMeta, setProofMeta] = useState(null);
   const [documentFile, setDocumentFile] = useState(null);
@@ -482,6 +483,7 @@ export default function RegisterPage() {
     payment_qr_code_url: '',
     payment_qr_code_enabled: 'true',
     payment_dynamic_qr_enabled: 'true',
+    global_bundle_discount_percent: 10,
   });
 
   const [formData, setFormData] = useState({
@@ -631,11 +633,13 @@ export default function RegisterPage() {
           setPlans(plansRes.data);
           const urlPlanId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('planId') : null;
           const requestedPlan = urlPlanId ? plansRes.data.find((p) => String(p.id) === String(urlPlanId)) : null;
-          const defaultPlan = requestedPlan || plansRes.data.find((p) => p.code === 'PLAN-STANDARD') || plansRes.data[0];
-          if (defaultPlan) {
+          if (requestedPlan && requestedPlan.scope !== 'BRANCH') {
+            setUseGlobalSubscription(true);
+          }
+          if (requestedPlan) {
             setFormData((prev) => ({
               ...prev,
-              planId: requestedPlan ? String(requestedPlan.id) : (prev.planId || String(defaultPlan.id)),
+              planId: String(requestedPlan.id),
             }));
           }
         } else {
@@ -650,6 +654,7 @@ export default function RegisterPage() {
         // Payment Settings
         if (settingsRes?.data) {
           const s = settingsRes.data;
+          const parsedGlobalDisc = Number(s.global_bundle_discount_percent);
           setPaymentSettings((prev) => ({
             ...prev,
             payment_upi_id: s.payment_upi_id || s.upi_id || prev.payment_upi_id,
@@ -663,6 +668,7 @@ export default function RegisterPage() {
               s.payment_qr_code_enabled !== undefined ? String(s.payment_qr_code_enabled) : 'true',
             payment_dynamic_qr_enabled:
               s.payment_dynamic_qr_enabled !== undefined ? String(s.payment_dynamic_qr_enabled) : 'true',
+            global_bundle_discount_percent: Number.isFinite(parsedGlobalDisc) ? parsedGlobalDisc : 10,
           }));
         }
       } catch (err) {
@@ -840,28 +846,87 @@ export default function RegisterPage() {
     );
   }, [applicableCourses, branchLevelCourses, formData.courseId]);
 
-  const selectedPlanObj = useMemo(() => {
-    return plans.find((p) => String(p.id) === String(formData.planId)) || plans[0] || null;
-  }, [plans, formData.planId]);
-
   const selectedBranchObj = useMemo(() => {
     return branches.find((b) => String(b.id) === String(formData.branchId)) || branches[0] || null;
   }, [branches, formData.branchId]);
+
+  const branchPlans = useMemo(() => {
+    if (!formData.branchId) return [];
+    return plans.filter((p) => p.scope === 'BRANCH' && String(p.branchId) === String(formData.branchId));
+  }, [plans, formData.branchId]);
+
+  const globalPlans = useMemo(() => {
+    return plans.filter((p) => p.scope !== 'BRANCH');
+  }, [plans]);
+
+  const visiblePlans = useMemo(() => {
+    if (useGlobalSubscription && globalPlans.length > 0) return globalPlans;
+    if (branchPlans.length > 0) return branchPlans;
+    if (selectedCourseObj && selectedCourseObj.scope !== 'BRANCH' && globalPlans.length > 0) {
+      return globalPlans;
+    }
+    return [];
+  }, [useGlobalSubscription, branchPlans, globalPlans, selectedCourseObj]);
+
+  const selectedPlanObj = useMemo(() => {
+    return visiblePlans.find((p) => String(p.id) === String(formData.planId)) || visiblePlans[0] || null;
+  }, [visiblePlans, formData.planId]);
 
   const selectedBatchObj = useMemo(() => {
     return selectedCourseObj?.batches?.find((b) => String(b.id) === String(formData.batchId)) || null;
   }, [selectedCourseObj, formData.batchId]);
 
-  const hasSubscriptionPlans = plans.length > 0;
+  const hasSubscriptionPlans = visiblePlans.length > 0;
   const effectiveEnrollmentType = hasSubscriptionPlans ? formData.enrollmentType : 'COURSE_ONLY';
 
   useEffect(() => {
-    if (!hasSubscriptionPlans && formData.enrollmentType !== 'COURSE_ONLY') {
-      setFormData((prev) => ({ ...prev, enrollmentType: 'COURSE_ONLY', planId: '' }));
+    if (!hasSubscriptionPlans) {
+      if (formData.enrollmentType !== 'COURSE_ONLY' || formData.planId !== '') {
+        setFormData((prev) => ({ ...prev, enrollmentType: 'COURSE_ONLY', planId: '' }));
+      }
+    } else if (!visiblePlans.some((p) => String(p.id) === String(formData.planId))) {
+      const def = visiblePlans.find((p) => p.code === 'PLAN-STANDARD') || visiblePlans[0];
+      if (def) {
+        setFormData((prev) => ({ ...prev, planId: String(def.id) }));
+      }
     }
-  }, [hasSubscriptionPlans, formData.enrollmentType]);
+  }, [hasSubscriptionPlans, visiblePlans, formData.enrollmentType, formData.planId]);
 
-  // 3. Calculation of Fees with 10% Instant Discount for Full Admission
+  const bundleDiscountPercent = useMemo(() => {
+    const raw =
+      selectedBranchObj?.bundleDiscountPercent !== undefined && selectedBranchObj?.bundleDiscountPercent !== null
+        ? Number(selectedBranchObj.bundleDiscountPercent)
+        : Number(paymentSettings.global_bundle_discount_percent ?? 10);
+    return Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 10;
+  }, [selectedBranchObj, paymentSettings.global_bundle_discount_percent]);
+
+  // Active Payment Coordinates: Branch UPI/Account ONLY when branch sets UPI; falls back to Global UPI otherwise
+  const activePaymentSettings = useMemo(() => {
+    const branchHasUpi = Boolean(selectedBranchObj?.paymentUpiId && selectedBranchObj.paymentUpiId.trim());
+    const isGlobalOnlyExam = effectiveEnrollmentType === 'EXAM_ONLY' && selectedPlanObj?.scope !== 'BRANCH';
+    if (branchHasUpi && !isGlobalOnlyExam) {
+      return {
+        isBranchAccount: true,
+        scopeLabel: `${selectedBranchObj.name} UPI Account`,
+        payment_upi_id: selectedBranchObj.paymentUpiId.trim(),
+        payment_account_name: selectedBranchObj.paymentAccountName || selectedBranchObj.name || paymentSettings.payment_account_name,
+        payment_bank_name: selectedBranchObj.paymentBankName || '',
+        payment_branch: selectedBranchObj.paymentBankBranch || selectedBranchObj.city || selectedBranchObj.name || '',
+        payment_account_number: selectedBranchObj.paymentAccountNumber || '',
+        payment_ifsc_code: selectedBranchObj.paymentIfscCode || '',
+        payment_qr_code_url: selectedBranchObj.paymentQrCodeUrl || '',
+        payment_qr_code_enabled: 'true',
+        payment_dynamic_qr_enabled: selectedBranchObj.paymentDynamicQrEnabled === false ? 'false' : 'true',
+      };
+    }
+    return {
+      isBranchAccount: false,
+      scopeLabel: 'Global Institute UPI (Default)',
+      ...paymentSettings,
+    };
+  }, [selectedBranchObj, effectiveEnrollmentType, selectedPlanObj, paymentSettings]);
+
+  // 3. Calculation of Fees with Branch-Configured Instant Discount for Full Admission
   const feeCalculation = useMemo(() => {
     const coursePrice = selectedCourseObj ? parseFloat(selectedCourseObj.price) || 0 : 0;
     const examPlanPrice = hasSubscriptionPlans && selectedPlanObj ? parseFloat(selectedPlanObj.price) || 0 : 0;
@@ -871,10 +936,10 @@ export default function RegisterPage() {
     let finalPayable = 0;
 
     if (effectiveEnrollmentType === 'FULL_ADMISSION_WITH_EXAMS') {
-      // Full course access + Online exam access based on plan + 10% instant discount
+      // Full course access + Online exam access based on plan + branch instant discount
       subtotal = coursePrice + examPlanPrice;
-      discountAmount = Math.round(subtotal * 0.1); // 10% instant discount
-      finalPayable = subtotal - discountAmount;
+      discountAmount = Math.round(subtotal * (bundleDiscountPercent / 100));
+      finalPayable = Math.max(0, subtotal - discountAmount);
     } else if (effectiveEnrollmentType === 'COURSE_ONLY') {
       // Course fees only
       subtotal = coursePrice;
@@ -893,8 +958,9 @@ export default function RegisterPage() {
       subtotal,
       discountAmount,
       finalPayable,
+      discountPercent: bundleDiscountPercent,
     };
-  }, [selectedCourseObj, selectedPlanObj, hasSubscriptionPlans, effectiveEnrollmentType]);
+  }, [selectedCourseObj, selectedPlanObj, hasSubscriptionPlans, effectiveEnrollmentType, bundleDiscountPercent]);
 
   // Synchronize amount field
   useEffect(() => {
@@ -1246,7 +1312,7 @@ export default function RegisterPage() {
   };
 
   const copyUpiId = () => {
-    navigator.clipboard.writeText(paymentSettings.payment_upi_id);
+    navigator.clipboard.writeText(activePaymentSettings.payment_upi_id);
     setCopiedUpi(true);
     setTimeout(() => setCopiedUpi(false), 3000);
   };
@@ -2046,9 +2112,15 @@ export default function RegisterPage() {
                         >
                           <div>
                             <div className="flex items-center justify-between mb-2">
-                              <span className="text-[10px] bg-emerald-700 text-white font-extrabold px-2 py-0.5 rounded shadow-2xs">
-                                10% INSTANT DISCOUNT
-                              </span>
+                              {feeCalculation.discountPercent > 0 ? (
+                                <span className="text-[10px] bg-emerald-700 text-white font-extrabold px-2 py-0.5 rounded shadow-2xs">
+                                  {feeCalculation.discountPercent}% INSTANT DISCOUNT
+                                </span>
+                              ) : (
+                                <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">
+                                  FULL BUNDLE
+                                </span>
+                              )}
                               {effectiveEnrollmentType === 'FULL_ADMISSION_WITH_EXAMS' && (
                                 <CheckCircle className="w-4 h-4 text-emerald-700" />
                               )}
@@ -2057,7 +2129,13 @@ export default function RegisterPage() {
                               1. Full Admission + Online Exams
                             </h4>
                             <p className="text-[11px] text-gray-600 mt-1.5 leading-relaxed">
-                              Full course access + complete online exam access based on plan with an <strong>instant 10% discount</strong>.
+                              {feeCalculation.discountPercent > 0 ? (
+                                <>
+                                  Full course access + online exam plan with an <strong>instant {feeCalculation.discountPercent}% discount</strong>.
+                                </>
+                              ) : (
+                                <>Full course access + complete online examination access based on plan.</>
+                              )}
                             </p>
                           </div>
 
@@ -2156,16 +2234,68 @@ export default function RegisterPage() {
                       )}
                     </div>
 
+                    {/* Optional Global Subscription Switch (when Global plans exist & student wants global plan) */}
+                    {globalPlans.length > 0 && (branchPlans.length === 0 || useGlobalSubscription) && (
+                      <div className="p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="text-xs">
+                          <p className="font-bold text-indigo-950">
+                            {useGlobalSubscription
+                              ? 'Global Examination Subscription Plans Enabled'
+                              : `${selectedBranchObj?.name || 'This branch'} has no branch-specific subscription plan configured`}
+                          </p>
+                          <p className="text-[11px] text-indigo-700 mt-0.5">
+                            {useGlobalSubscription
+                              ? 'You can pick any Global Subscription Plan below or revert to course-only admission.'
+                              : 'Subscription plans are hidden by default. If needed, you can opt in to take a Global Exam Subscription.'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextVal = !useGlobalSubscription;
+                            setUseGlobalSubscription(nextVal);
+                            if (nextVal && globalPlans[0]) {
+                              setFormData((prev) => ({
+                                ...prev,
+                                enrollmentType: 'FULL_ADMISSION_WITH_EXAMS',
+                                planId: String(globalPlans[0].id),
+                              }));
+                            } else {
+                              setFormData((prev) => ({ ...prev, enrollmentType: 'COURSE_ONLY', planId: '' }));
+                            }
+                          }}
+                          className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all flex-shrink-0 cursor-pointer ${
+                            useGlobalSubscription
+                              ? 'bg-white text-indigo-900 border-indigo-300 hover:bg-indigo-100'
+                              : 'bg-indigo-700 text-white border-indigo-700 hover:bg-indigo-800'
+                          }`}
+                        >
+                          {useGlobalSubscription ? 'Hide Global Subscription Plans' : 'Add Global Subscription Plan'}
+                        </button>
+                      </div>
+                    )}
+
                     {/* Examination Plan Selector (Shown only when subscription plans are given and an exam mode is selected) */}
                     {hasSubscriptionPlans &&
                       (effectiveEnrollmentType === 'FULL_ADMISSION_WITH_EXAMS' ||
                         effectiveEnrollmentType === 'EXAM_ONLY') && (
                       <div className="space-y-3 p-4 bg-gray-50 rounded-xl border border-gray-200 animate-fade-in">
-                        <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider">
-                          Select Online Examination Subscription Plan:
-                        </label>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider">
+                            Select Online Examination Subscription Plan:
+                          </label>
+                          {branchPlans.length > 0 && globalPlans.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setUseGlobalSubscription((prev) => !prev)}
+                              className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                            >
+                              {useGlobalSubscription ? 'Switch back to Branch Plans' : 'Switch to Global Subscription Plans'}
+                            </button>
+                          )}
+                        </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          {plans.map((p) => {
+                          {visiblePlans.map((p) => {
                             const isSelected = String(p.id) === String(formData.planId);
                             return (
                               <div
@@ -2177,10 +2307,19 @@ export default function RegisterPage() {
                                     : 'border-gray-200 bg-white/70 hover:border-gray-300'
                                 }`}
                               >
-                                <div className="flex items-center justify-between">
+                                <div className="flex items-center justify-between gap-1">
                                   <h5 className="text-xs font-bold text-gray-900">{p.name}</h5>
                                   {isSelected && <Check className="w-3.5 h-3.5 text-emerald-700" />}
                                 </div>
+                                <span
+                                  className={`inline-block mt-1 text-[9px] font-bold px-1.5 py-0.5 rounded border ${
+                                    p.scope === 'BRANCH'
+                                      ? 'bg-purple-50 text-purple-800 border-purple-200'
+                                      : 'bg-blue-50 text-blue-800 border-blue-200'
+                                  }`}
+                                >
+                                  {p.scope === 'BRANCH' ? 'Branch Plan' : 'Global Plan'}
+                                </span>
                                 <div className="my-1.5">
                                   <PriceDisplay item={p} size="sm" priceClassName="text-emerald-800" />
                                 </div>
@@ -2304,15 +2443,15 @@ export default function RegisterPage() {
                       </div>
                     </div>
 
-                    {/* Official Institute Payment Information & UTR Input */}
+                    {/* Official Institute / Branch Payment Information & UTR Input */}
                     {feeCalculation.finalPayable > 0 && (() => {
-                      const isQrVisible = paymentSettings.payment_qr_code_enabled !== 'false';
+                      const isQrVisible = activePaymentSettings.payment_qr_code_enabled !== 'false';
                       const isDynamicQr =
                         isQrVisible &&
-                        paymentSettings.payment_dynamic_qr_enabled === 'true' &&
-                        Boolean(paymentSettings.payment_upi_id);
+                        activePaymentSettings.payment_dynamic_qr_enabled === 'true' &&
+                        Boolean(activePaymentSettings.payment_upi_id);
                       const isStaticQr =
-                        isQrVisible && !isDynamicQr && Boolean(paymentSettings.payment_qr_code_url);
+                        isQrVisible && !isDynamicQr && Boolean(activePaymentSettings.payment_qr_code_url);
                       const paymentNote =
                         effectiveEnrollmentType === 'COURSE_ONLY'
                           ? selectedCourseObj?.name || 'Course Admission'
@@ -2323,9 +2462,16 @@ export default function RegisterPage() {
                       return (
                       <div className="p-4 bg-white rounded-xl border border-gray-200 space-y-4 shadow-2xs min-w-0 overflow-hidden">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-gray-900 flex items-center gap-1.5 flex-wrap">
                             <QrCode className="w-4 h-4 text-emerald-700 flex-shrink-0" />
-                            <span>Official Institute Payment Gateway Details</span>
+                            <span>
+                              {activePaymentSettings.isBranchAccount
+                                ? `Branch Payment Gateway — ${selectedBranchObj?.name || 'Branch'}`
+                                : 'Global Institute Payment Gateway (Default)'}
+                            </span>
+                            <Badge variant={activePaymentSettings.isBranchAccount ? 'success' : 'info'} size="sm">
+                              {activePaymentSettings.isBranchAccount ? 'Branch UPI' : 'Global UPI Fallback'}
+                            </Badge>
                           </span>
                           <span className="text-xs font-extrabold text-emerald-800">
                             Pay: ₹{feeCalculation.finalPayable}
@@ -2337,16 +2483,16 @@ export default function RegisterPage() {
                             <div className="w-40 h-40 sm:w-44 sm:h-44 p-2 bg-white border-2 border-dashed border-emerald-300 rounded-xl flex items-center justify-center flex-shrink-0 shadow-xs">
                               {isDynamicQr ? (
                                 <UpiQrCode
-                                  upiId={paymentSettings.payment_upi_id}
-                                  payeeName={paymentSettings.payment_account_name}
+                                  upiId={activePaymentSettings.payment_upi_id}
+                                  payeeName={activePaymentSettings.payment_account_name}
                                   amount={feeCalculation.finalPayable}
                                   note={paymentNote}
                                   size={168}
                                 />
                               ) : (
                                 <img
-                                  src={resolveBackendAssetUrl(paymentSettings.payment_qr_code_url)}
-                                  alt="Institutional Payment QR Code"
+                                  src={resolveBackendAssetUrl(activePaymentSettings.payment_qr_code_url)}
+                                  alt="Payment QR Code"
                                   className="w-full h-full object-contain rounded-lg"
                                 />
                               )}
@@ -2377,11 +2523,11 @@ export default function RegisterPage() {
                                     } is embedded inside this QR.`
                                   : `Please enter exact payable amount ₹${feeCalculation.finalPayable} after scanning.`}
                               </p>
-                              {paymentSettings.payment_upi_id && (
+                              {activePaymentSettings.payment_upi_id && (
                                 <div className="pt-1 flex flex-col items-center sm:items-start w-full min-w-0">
                                   <UpiPayButton
-                                    upiId={paymentSettings.payment_upi_id}
-                                    payeeName={paymentSettings.payment_account_name}
+                                    upiId={activePaymentSettings.payment_upi_id}
+                                    payeeName={activePaymentSettings.payment_account_name}
                                     amount={feeCalculation.finalPayable}
                                     note={paymentNote}
                                     label={`Select UPI App & Pay ₹${feeCalculation.finalPayable}`}
@@ -2392,11 +2538,11 @@ export default function RegisterPage() {
                           </div>
                         )}
 
-                        {!(isDynamicQr || isStaticQr) && paymentSettings.payment_upi_id && (
+                        {!(isDynamicQr || isStaticQr) && activePaymentSettings.payment_upi_id && (
                           <div className="w-full min-w-0">
                             <UpiPayButton
-                              upiId={paymentSettings.payment_upi_id}
-                              payeeName={paymentSettings.payment_account_name}
+                              upiId={activePaymentSettings.payment_upi_id}
+                              payeeName={activePaymentSettings.payment_account_name}
                               amount={feeCalculation.finalPayable}
                               note={paymentNote}
                               label={`Select UPI App & Pay ₹${feeCalculation.finalPayable}`}
@@ -2408,11 +2554,11 @@ export default function RegisterPage() {
                           {/* UPI Payment */}
                           <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1 min-w-0 overflow-hidden">
                             <span className="text-[10px] text-gray-500 font-bold uppercase block">
-                              Institute UPI ID
+                              {activePaymentSettings.isBranchAccount ? 'Branch UPI ID' : 'Global Institute UPI ID'}
                             </span>
                             <div className="flex items-center justify-between gap-2 min-w-0">
                               <span className="font-mono font-bold text-gray-900 break-all min-w-0">
-                                {paymentSettings.payment_upi_id}
+                                {activePaymentSettings.payment_upi_id}
                               </span>
                               <button
                                 type="button"
@@ -2441,13 +2587,14 @@ export default function RegisterPage() {
                               </button>
                             </div>
                             <span className="font-medium text-gray-800 block break-words">
-                              {paymentSettings.payment_account_name} ({paymentSettings.payment_bank_name})
+                              {activePaymentSettings.payment_account_name}{' '}
+                              {activePaymentSettings.payment_bank_name ? `(${activePaymentSettings.payment_bank_name})` : ''}
                             </span>
                             {showBankDetails && (
                               <div className="text-[10px] font-mono text-gray-700 pt-1 space-y-0.5 border-t border-gray-200 break-all">
-                                <p>A/C: {paymentSettings.payment_account_number}</p>
-                                <p>IFSC: {paymentSettings.payment_ifsc_code}</p>
-                                <p>Branch: {paymentSettings.payment_branch}</p>
+                                <p>A/C: {activePaymentSettings.payment_account_number || 'Use UPI ID above'}</p>
+                                <p>IFSC: {activePaymentSettings.payment_ifsc_code || 'N/A'}</p>
+                                <p>Branch: {activePaymentSettings.payment_branch || selectedBranchObj?.name || 'Main'}</p>
                               </div>
                             )}
                           </div>
