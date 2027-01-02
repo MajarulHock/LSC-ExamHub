@@ -827,6 +827,7 @@ async function bulkUploadMaterials(req, res, next) {
 }
 
 module.exports = {
+  ensureMaterialBranchSchema,
   getAllMaterials,
   getMaterialById,
   uploadMaterial,

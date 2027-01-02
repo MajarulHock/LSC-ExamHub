@@ -12,6 +12,7 @@ const defaultPrisma = require('../config/database');
 const { ensurePricingSchema } = require('./pricingHelper');
 const { ensureBranchCourseSchema } = require('../modules/branches/branchCourse.service');
 const { ensureCouponSchema } = require('../modules/coupons/coupon.service');
+const { ensureMaterialBranchSchema } = require('../modules/materials/material.controller');
 
 let fullSyncPromise = null;
 
@@ -194,6 +195,7 @@ async function ensureFullSchemaSync(db = defaultPrisma) {
         ensurePricingSchema(),
         ensureBranchCourseSchema(db),
         ensureCouponSchema(),
+        ensureMaterialBranchSchema(),
         ensureContactInquiryTable(db),
       ]);
 
