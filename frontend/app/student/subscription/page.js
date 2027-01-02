@@ -15,6 +15,7 @@ import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
+import ConfirmModal from '../../../components/ui/ConfirmModal';
 import PriceDisplay from '../../../components/ui/PriceDisplay';
 import { formatPriceOptionText } from '../../../lib/pricing';
 import { compressDocumentFile, formatBytesCompact } from '../../../lib/imageCompressor';
@@ -48,6 +49,8 @@ export default function StudentSubscriptionPage() {
   const [copiedTempId, setCopiedTempId] = useState(false);
   const [showBankDetailsOverride, setShowBankDetailsOverride] = useState(false);
   const [proofMeta, setProofMeta] = useState(null);
+  const [cancelSubTarget, setCancelSubTarget] = useState(null);
+  const [cancellingSub, setCancellingSub] = useState(false);
 
   const [paymentSettings, setPaymentSettings] = useState({
     payment_qr_code_url: '',
@@ -72,10 +75,10 @@ export default function StudentSubscriptionPage() {
   const loadData = async () => {
     try {
       const [subRes, plansRes, paymentsRes, settingsRes] = await Promise.all([
-        api.get('/subscriptions/my-subscription').catch(() => ({ data: {} })),
-        api.get('/subscriptions/plans').catch(() => ({ data: [] })),
-        api.get('/subscriptions/payments/my').catch(() => ({ data: [] })),
-        api.get('/settings').catch(() => ({ data: {} })),
+        api.get('/subscriptions/my-subscription', {}, { bypassCache: true }).catch(() => ({ data: {} })),
+        api.get('/subscriptions/plans', {}, { bypassCache: true }).catch(() => ({ data: [] })),
+        api.get('/subscriptions/payments/my', {}, { bypassCache: true }).catch(() => ({ data: [] })),
+        api.get('/settings', {}, { bypassCache: true }).catch(() => ({ data: {} })),
       ]);
 
       if (subRes.data) setSubscription(subRes.data);
@@ -194,6 +197,24 @@ export default function StudentSubscriptionPage() {
       setErrorMsg(err.message || 'Payment submission failed.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleConfirmCancelSub = async () => {
+    if (!cancelSubTarget?.id) return;
+    setCancellingSub(true);
+    setErrorMsg('');
+    try {
+      const res = await api.post(`/subscriptions/${cancelSubTarget.id}/cancel`);
+      if (res?.success) {
+        setCancelSubTarget(null);
+        setSuccessInfo(null);
+        await loadData();
+      }
+    } catch (err) {
+      setErrorMsg(err?.message || 'Unable to cancel subscription.');
+    } finally {
+      setCancellingSub(false);
     }
   };
 
@@ -351,9 +372,31 @@ export default function StudentSubscriptionPage() {
               : 'Locked'}
           </span>
           {canAccessExams ? (
-            <span className="text-xs text-emerald-200 font-medium block">Days of Active Access</span>
+            <>
+              <span className="text-xs text-emerald-200 font-medium block">Days of Active Access</span>
+              {activeSub?.id && (
+                <button
+                  type="button"
+                  onClick={() => setCancelSubTarget(activeSub)}
+                  className="mt-1 inline-flex items-center justify-center w-full px-3 py-1.5 rounded-lg bg-red-600/90 hover:bg-red-700 text-white text-[11px] font-bold transition-colors"
+                >
+                  Cancel Subscription
+                </button>
+              )}
+            </>
           ) : isPending ? (
-            <span className="text-xs text-amber-200 font-medium block">Verification in progress</span>
+            <>
+              <span className="text-xs text-amber-200 font-medium block">Verification in progress</span>
+              {activeSub?.id && (
+                <button
+                  type="button"
+                  onClick={() => setCancelSubTarget(activeSub)}
+                  className="mt-1 inline-flex items-center justify-center w-full px-3 py-1.5 rounded-lg bg-red-600/90 hover:bg-red-700 text-white text-[11px] font-bold transition-colors"
+                >
+                  Cancel Pending Subscription
+                </button>
+              )}
+            </>
           ) : (
             <a
               href="#payment-submission-card"
@@ -376,14 +419,23 @@ export default function StudentSubscriptionPage() {
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             {queuedSubscriptions.map((q) => (
-              <div key={q.id} className="p-3 bg-white rounded-xl border border-amber-200 text-xs flex items-center justify-between">
+              <div key={q.id} className="p-3 bg-white rounded-xl border border-amber-200 text-xs flex items-center justify-between gap-2">
                 <div>
                   <span className="font-bold text-gray-900 block">{q.plan?.name || `Plan #${q.planId}`}</span>
                   <span className="text-[11px] text-gray-500">
                     Activates: {new Date(q.startDate).toLocaleDateString()} &rarr; Ends: {new Date(q.endDate).toLocaleDateString()}
                   </span>
                 </div>
-                <Badge variant="warning" size="sm">QUEUED</Badge>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant="warning" size="sm">QUEUED</Badge>
+                  <button
+                    type="button"
+                    onClick={() => setCancelSubTarget(q)}
+                    className="px-2 py-1 rounded border border-red-200 text-red-700 hover:bg-red-50 text-[11px] font-semibold"
+                  >
+                    Cancel
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -476,15 +528,22 @@ export default function StudentSubscriptionPage() {
                 <input
                   id="sub-payment-proof"
                   type="file"
-                  accept="image/*"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                   required={numericPayableAmount > 0}
                   onChange={async (e) => {
                     const picked = e.target.files?.[0];
                     if (!picked) return;
                     setErrorMsg('');
-                    if (!picked.type.startsWith('image/')) {
-                      setErrorMsg('Please upload a payment receipt image (JPG, PNG, or WebP). It will be auto-compressed.');
+                    const name = (picked.name || '').toLowerCase();
+                    const mime = (picked.type || '').toLowerCase();
+                    const isSupportedImg =
+                      ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(mime) ||
+                      /\.(jpg|jpeg|png|webp)$/i.test(name);
+                    if (!isSupportedImg) {
+                      setErrorMsg('Unsupported file discarded. Please upload a JPG, PNG, or WebP payment receipt image.');
                       e.target.value = '';
+                      setPaymentForm((prev) => ({ ...prev, paymentProof: null }));
+                      setProofMeta(null);
                       return;
                     }
                     try {
@@ -734,6 +793,16 @@ export default function StudentSubscriptionPage() {
           </Card>
         </div>
       </div>
+      <ConfirmModal
+        isOpen={Boolean(cancelSubTarget)}
+        onClose={() => !cancellingSub && setCancelSubTarget(null)}
+        onConfirm={handleConfirmCancelSub}
+        title="Cancel Subscription Plan"
+        message={`Cancel your subscription "${cancelSubTarget?.plan?.name || ''}"? You can subscribe again or have a plan assigned once cancelled.`}
+        confirmLabel="Confirm Cancellation"
+        tone="danger"
+        loading={cancellingSub}
+      />
     </div>
   );
 }

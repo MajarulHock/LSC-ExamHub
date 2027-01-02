@@ -9,6 +9,7 @@ const { generateStudentId, generatePaymentReference, generateTempSubscriptionId 
 const { recordAudit } = require('../../services/auditService');
 const { ensureCompressedDocument, deleteUploadedFileIfLocal } = require('../../utils/imageCompressor');
 const { createOrQueueSubscription } = require('../subscriptions/subscription.service');
+const { invalidateNamespace } = require('../../utils/cacheService');
 
 /**
  * Get paginated & filtered list of all users
@@ -27,16 +28,56 @@ async function getAllUsers(req, res, next) {
 
     const skip = (page - 1) * limit;
 
+    const buildBranchMatchClause = (bId) => ({
+      OR: [
+        { branchId: bId },
+        { studentProfile: { branchId: bId } },
+        { teacherProfile: { branchId: bId } },
+        { teacherProfile: { branchAssignments: { some: { branchId: bId } } } },
+        { staffProfile: { branchId: bId } },
+      ],
+    });
+
     // Branch scoping: Super Admin / Admin can view all or filter by branch; Branch Admin is strictly scoped to assigned branch
     let branchFilter = {};
     if (req.user.role === 'SUPER_ADMIN' || req.user.role === 'ADMIN') {
-      if (req.query.branchId && !isNaN(parseInt(req.query.branchId, 10))) {
-        branchFilter = { branchId: parseInt(req.query.branchId, 10) };
+      if (req.query.branchId === 'GLOBAL') {
+        branchFilter = {
+          branchId: null,
+          studentProfile: null,
+          teacherProfile: null,
+          staffProfile: null,
+        };
+      } else if (req.query.branchId && !isNaN(parseInt(req.query.branchId, 10))) {
+        branchFilter = buildBranchMatchClause(parseInt(req.query.branchId, 10));
       }
     } else {
-      const userBranchId = req.user.branchId || req.user.staffProfile?.branchId;
-      branchFilter = { branchId: userBranchId || -1 };
+      const userBranchId = req.user.branchId || req.user.staffProfile?.branchId || req.user.adminProfile?.branchId;
+      if (!userBranchId) {
+        branchFilter = { id: -1 };
+      } else {
+        branchFilter = {
+          AND: [
+            buildBranchMatchClause(userBranchId),
+            { role: { notIn: ['SUPER_ADMIN', 'ADMIN'] } },
+          ],
+        };
+      }
     }
+
+    const searchClause = search
+      ? {
+          OR: [
+            { email: { contains: search } },
+            { studentProfile: { fullName: { contains: search } } },
+            { studentProfile: { studentId: { contains: search } } },
+            { studentProfile: { mobile: { contains: search } } },
+            { teacherProfile: { fullName: { contains: search } } },
+            { adminProfile: { fullName: { contains: search } } },
+            { staffProfile: { fullName: { contains: search } } },
+          ],
+        }
+      : {};
 
     const where = {
       ...branchFilter,
@@ -49,22 +90,16 @@ async function getAllUsers(req, res, next) {
           }
         : {}),
       ...(status ? { status } : {}),
-      ...(search
-        ? {
-            OR: [
-              { email: { contains: search } },
-              { studentProfile: { fullName: { contains: search } } },
-              { studentProfile: { studentId: { contains: search } } },
-              { studentProfile: { mobile: { contains: search } } },
-              { teacherProfile: { fullName: { contains: search } } },
-              { adminProfile: { fullName: { contains: search } } },
-              { staffProfile: { fullName: { contains: search } } },
-            ],
-          }
-        : {}),
+      ...searchClause,
     };
 
-    const [total, users] = await Promise.all([
+    const countWhere = {
+      ...branchFilter,
+      ...(status ? { status } : {}),
+      ...searchClause,
+    };
+
+    const [total, users, roleCountGroups] = await Promise.all([
       prisma.user.count({ where }),
       prisma.user.findMany({
         where,
@@ -91,6 +126,8 @@ async function getAllUsers(req, res, next) {
               mobile: true,
               approvalStatus: true,
               classLevel: true,
+              branchId: true,
+              branch: { select: { id: true, name: true, branchCode: true } },
               course: { select: { id: true, name: true, code: true } },
               batch: { select: { id: true, name: true, code: true } },
             },
@@ -102,6 +139,8 @@ async function getAllUsers(req, res, next) {
               mobile: true,
               designation: true,
               department: true,
+              branchId: true,
+              branch: { select: { id: true, name: true, branchCode: true } },
             },
           },
           adminProfile: {
@@ -119,12 +158,30 @@ async function getAllUsers(req, res, next) {
               mobile: true,
               designation: true,
               department: true,
+              branchId: true,
+              branch: { select: { id: true, name: true, branchCode: true } },
               permissionsJson: true,
             },
           },
         },
       }),
+      prisma.user.groupBy({
+        by: ['role'],
+        where: countWhere,
+        _count: { id: true },
+      }),
     ]);
+
+    const countsByRole = {};
+    roleCountGroups.forEach((g) => {
+      countsByRole[g.role] = g._count.id;
+    });
+    const summaryCounts = {
+      total: Object.values(countsByRole).reduce((a, b) => a + b, 0),
+      admins: (countsByRole.SUPER_ADMIN || 0) + (countsByRole.ADMIN || 0) + (countsByRole.BRANCH_ADMIN || 0),
+      faculty: (countsByRole.TEACHER || 0) + (countsByRole.EXAM_CONTROLLER || 0) + (countsByRole.BRANCH_STAFF || 0),
+      students: countsByRole.STUDENT || 0,
+    };
 
     // Format display names and contact info
     const formatted = users.map((u) => {
@@ -132,13 +189,25 @@ async function getAllUsers(req, res, next) {
       const profile = isBranchOrAdmin
         ? (u.adminProfile || u.staffProfile || u.teacherProfile || u.studentProfile || {})
         : (u.studentProfile || u.teacherProfile || u.adminProfile || u.staffProfile || {});
+      const resolvedBranch =
+        u.branch ||
+        u.studentProfile?.branch ||
+        u.teacherProfile?.branch ||
+        u.staffProfile?.branch ||
+        null;
+      const resolvedBranchId =
+        u.branchId ||
+        u.studentProfile?.branchId ||
+        u.teacherProfile?.branchId ||
+        u.staffProfile?.branchId ||
+        null;
       return {
         id: u.id,
         email: u.email,
         role: u.role,
         status: u.status,
-        branchId: u.branchId,
-        branch: u.branch,
+        branchId: resolvedBranchId,
+        branch: resolvedBranch,
         name: profile.fullName || u.email.split('@')[0],
         mobile: profile.mobile || null,
         studentId: isBranchOrAdmin ? null : (u.studentProfile?.studentId || null),
@@ -152,15 +221,19 @@ async function getAllUsers(req, res, next) {
       };
     });
 
+    const paginationPayload = {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
+
     return res.status(200).json({
       success: true,
       data: formatted,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
+      counts: summaryCounts,
+      meta: paginationPayload,
+      pagination: paginationPayload,
     });
   } catch (error) {
     next(error);
@@ -665,6 +738,8 @@ async function createUser(req, res, next) {
     });
 
     const profile = newUser.studentProfile || newUser.teacherProfile || newUser.adminProfile || newUser.staffProfile || {};
+
+    await invalidateNamespace('branches').catch(() => {});
 
     return res.status(201).json({
       success: true,
@@ -1763,6 +1838,8 @@ async function updateUser(req, res, next) {
       afterState: { id: targetId, ...updateUserData, fullName, mobile },
       req,
     });
+
+    await invalidateNamespace('branches').catch(() => {});
 
     return res.status(200).json({
       success: true,

@@ -661,7 +661,7 @@ export default function AdminPostsPage() {
                       onChange={(e) => setFormData({ ...formData, branchId: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-xs focus:ring-1 focus:ring-emerald-600"
                     >
-                      <option value="">-- Choose Branch --</option>
+                      <option value="" disabled>-- Choose Branch --</option>
                       <option value="ALL_BRANCHES">All Branches (Filter by Selected Roles)</option>
                       {branches.map((b) => (
                         <option key={b.id} value={String(b.id)}>

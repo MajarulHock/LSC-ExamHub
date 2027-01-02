@@ -381,7 +381,7 @@ function LoginForm() {
                   }}
                   className="block w-full rounded-lg border border-gray-300 bg-white text-base md:text-sm min-h-[44px] md:min-h-[40px] text-gray-900 py-2.5 pl-10 pr-3.5 focus:outline-none focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
                 >
-                  <option value="">-- Select User Type First --</option>
+                  <option value="" disabled>-- Select User Type First --</option>
                   {USER_TYPE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}

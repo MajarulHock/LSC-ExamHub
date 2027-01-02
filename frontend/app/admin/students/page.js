@@ -171,6 +171,8 @@ export default function AdminStudentsPage() {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [certDeleteId, setCertDeleteId] = useState(null);
   const [deletingCert, setDeletingCert] = useState(false);
+  const [cancelAccessTarget, setCancelAccessTarget] = useState(null);
+  const [cancellingAccess, setCancellingAccess] = useState(false);
 
   // Course Completion Certificate modal state
   const [certModal, setCertModal] = useState({ open: false, student: null });
@@ -218,7 +220,7 @@ export default function AdminStudentsPage() {
       if (targetSearch) query.append('search', targetSearch);
       if (branchFilter && isSuperOrGlobalAdmin) query.append('branchId', branchFilter);
 
-      const res = await api.get(`/students?${query.toString()}`);
+      const res = await api.get(`/students?${query.toString()}`, {}, { bypassCache: true });
       if (res.success && res.data) {
         setStudents(res.data);
         if (res.meta) {
@@ -592,7 +594,7 @@ export default function AdminStudentsPage() {
       if (classFilter) query.append('classLevel', classFilter);
       if (searchTerm) query.append('search', searchTerm);
 
-      const res = await api.get(`/students?${query.toString()}`);
+      const res = await api.get(`/students?${query.toString()}`, {}, { bypassCache: true });
       const rows = res?.data || [];
       const selectedBranchObj = branches.find((b) => String(b.id) === String(branchFilter));
       const scopeLabel = isSuperOrGlobalAdmin
@@ -735,6 +737,33 @@ export default function AdminStudentsPage() {
     }
   };
 
+  const handleConfirmCancelStudentAccess = async () => {
+    if (!cancelAccessTarget) return;
+    setCancellingAccess(true);
+    try {
+      let res;
+      if (cancelAccessTarget.type === 'course') {
+        res = await api.post(`/students/${cancelAccessTarget.studentId}/enrollments/${cancelAccessTarget.courseId}/cancel`);
+      } else if (cancelAccessTarget.type === 'subscription') {
+        res = await api.post(`/subscriptions/${cancelAccessTarget.subId}/cancel`);
+      }
+      if (res?.success) {
+        const stuId = cancelAccessTarget.studentId;
+        setCancelAccessTarget(null);
+        await loadStudents();
+        if (selectedStudent && selectedStudent.id === stuId) {
+          const refreshed = await api.get(`/students/${stuId}`, {}, { bypassCache: true }).catch(() => null);
+          if (refreshed?.success && refreshed.data) setSelectedStudent(refreshed.data);
+        }
+        notify(res.message || 'Cancelled successfully.');
+      }
+    } catch (err) {
+      notify(err?.message || 'Failed to cancel.');
+    } finally {
+      setCancellingAccess(false);
+    }
+  };
+
   const handleSubmitAssignAccess = async (e) => {
     e.preventDefault();
     if (!assignModal.student) return;
@@ -742,6 +771,30 @@ export default function AdminStudentsPage() {
     if (!assignForm.courseId && !assignForm.planId) {
       setAssignError('Please select at least a Course or a Subscription Plan to assign.');
       return;
+    }
+    const stu = assignModal.student;
+    if (assignForm.courseId) {
+      const enrolledSet = new Set([
+        ...((stu.enrollments || []).filter((en) => en.status === 'ACTIVE').map((en) => String(en.courseId))),
+        ...(stu.courseId && !(stu.enrollments || []).some((en) => String(en.courseId) === String(stu.courseId) && en.status !== 'ACTIVE')
+          ? [String(stu.courseId)]
+          : []),
+      ]);
+      if (enrolledSet.has(String(assignForm.courseId))) {
+        setAssignError('Cannot assign duplicate course: Student is already actively enrolled. The student must cancel the previous enrollment first.');
+        return;
+      }
+    }
+    if (assignForm.planId) {
+      const activePlanSet = new Set(
+        (stu.subscriptions || [])
+          .filter((s) => s.status === 'PENDING' || ((s.status === 'ACTIVE' || s.status === 'QUEUED') && new Date(s.endDate) > new Date()))
+          .map((s) => String(s.planId))
+      );
+      if (activePlanSet.has(String(assignForm.planId))) {
+        setAssignError('Cannot assign duplicate subscription plan: Student already has an ongoing subscription for this plan. The student must cancel it first.');
+        return;
+      }
     }
     setSavingAssign(true);
     try {
@@ -1556,12 +1609,30 @@ export default function AdminStudentsPage() {
                   {(selectedStudent.enrollments || []).length > 0 ? (
                     <div className="space-y-1.5">
                       {selectedStudent.enrollments.map((enr) => (
-                        <div key={enr.id} className="p-2 bg-gray-50 rounded-lg border border-gray-200 flex items-center justify-between">
+                        <div key={enr.id} className="p-2 bg-gray-50 rounded-lg border border-gray-200 flex items-center justify-between gap-2">
                           <div>
                             <p className="font-bold text-gray-800">{enr.course?.name || `Course #${enr.courseId}`}</p>
                             {enr.batch?.name && <p className="text-[11px] text-gray-500">Batch: {enr.batch.name}</p>}
                           </div>
-                          <Badge variant={enr.status} size="sm">{enr.status}</Badge>
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant={enr.status} size="sm">{enr.status}</Badge>
+                            {canManageStudents && enr.status === 'ACTIVE' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCancelAccessTarget({
+                                    type: 'course',
+                                    studentId: selectedStudent.id,
+                                    courseId: enr.courseId,
+                                    label: enr.course?.name || `Course #${enr.courseId}`,
+                                  })
+                                }
+                                className="px-2 py-0.5 rounded border border-red-200 text-red-700 hover:bg-red-50 text-[10px] font-semibold"
+                              >
+                                Cancel
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1589,7 +1660,25 @@ export default function AdminStudentsPage() {
                               {new Date(sub.startDate).toLocaleDateString()} &rarr; {new Date(sub.endDate).toLocaleDateString()}
                             </p>
                           </div>
-                          <Badge variant={sub.status} size="sm">{sub.status}</Badge>
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant={sub.status} size="sm">{sub.status}</Badge>
+                            {canManageStudents && ['ACTIVE', 'QUEUED', 'PENDING'].includes(sub.status) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCancelAccessTarget({
+                                    type: 'subscription',
+                                    studentId: selectedStudent.id,
+                                    subId: sub.id,
+                                    label: sub.plan?.name || `Plan #${sub.planId}`,
+                                  })
+                                }
+                                className="px-2 py-0.5 rounded border border-red-200 text-red-700 hover:bg-red-50 text-[10px] font-semibold"
+                              >
+                                Cancel
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1964,8 +2053,15 @@ export default function AdminStudentsPage() {
       {assignModal.open && assignModal.student && (() => {
         const stu = assignModal.student;
         const ongoingSubs = (stu.subscriptions || []).filter(
-          (s) => (s.status === 'ACTIVE' || s.status === 'QUEUED') && new Date(s.endDate) > new Date()
+          (s) => s.status === 'PENDING' || ((s.status === 'ACTIVE' || s.status === 'QUEUED') && new Date(s.endDate) > new Date())
         );
+        const ongoingPlanIds = new Set(ongoingSubs.map((s) => String(s.planId)));
+        const activeCourseIds = new Set([
+          ...((stu.enrollments || []).filter((en) => en.status === 'ACTIVE').map((en) => String(en.courseId))),
+          ...(stu.courseId && !(stu.enrollments || []).some((en) => String(en.courseId) === String(stu.courseId) && en.status !== 'ACTIVE')
+            ? [String(stu.courseId)]
+            : []),
+        ]);
         const latestOngoingEnd = ongoingSubs.length > 0
           ? ongoingSubs.reduce((maxD, s) => (new Date(s.endDate) > maxD ? new Date(s.endDate) : maxD), new Date(ongoingSubs[0].endDate))
           : null;
@@ -2026,11 +2122,14 @@ export default function AdminStudentsPage() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white"
                   >
                     <option value="">Do not add a course</option>
-                    {courses.map((c) => (
-                      <option key={c.id} value={String(c.id)}>
-                        {c.name} ({c.code}) — {formatPriceOptionText(c)}
-                      </option>
-                    ))}
+                    {courses.map((c) => {
+                      const alreadyEnrolled = activeCourseIds.has(String(c.id));
+                      return (
+                        <option key={c.id} value={String(c.id)} disabled={alreadyEnrolled}>
+                          {c.name} ({c.code}) — {formatPriceOptionText(c)}{alreadyEnrolled ? ' (Already Active — Cancel First)' : ''}
+                        </option>
+                      );
+                    })}
                   </select>
 
                   <select
@@ -2154,11 +2253,14 @@ export default function AdminStudentsPage() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white"
                 >
                   <option value="">Do not add a subscription plan</option>
-                  {plans.map((p) => (
-                    <option key={p.id} value={String(p.id)}>
-                      {p.name} ({p.durationDays} Days) — {formatPriceOptionText(p)}
-                    </option>
-                  ))}
+                  {plans.map((p) => {
+                    const alreadyHasPlan = ongoingPlanIds.has(String(p.id));
+                    return (
+                      <option key={p.id} value={String(p.id)} disabled={alreadyHasPlan}>
+                        {p.name} ({p.durationDays} Days) — {formatPriceOptionText(p)}{alreadyHasPlan ? ' (Already Active/Queued — Cancel First)' : ''}
+                      </option>
+                    );
+                  })}
                 </select>
 
                 {pickedPlan && (
@@ -2578,6 +2680,17 @@ export default function AdminStudentsPage() {
         confirmLabel="Remove Certificate"
         tone="danger"
         loading={deletingCert}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(cancelAccessTarget)}
+        onClose={() => !cancellingAccess && setCancelAccessTarget(null)}
+        onConfirm={handleConfirmCancelStudentAccess}
+        title={cancelAccessTarget?.type === 'course' ? 'Cancel Student Course Enrollment' : 'Cancel Student Subscription'}
+        message={`Are you sure you want to cancel "${cancelAccessTarget?.label || ''}" for this student? Once cancelled, a new course or subscription can be assigned.`}
+        confirmLabel="Confirm Cancellation"
+        tone="danger"
+        loading={cancellingAccess}
       />
 
       <BulkUploadModal

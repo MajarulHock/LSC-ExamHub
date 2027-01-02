@@ -1237,6 +1237,73 @@ async function handlePaymentWebhook(req, res, next) {
   }
 }
 
+/**
+ * Cancel an ACTIVE, QUEUED, or PENDING subscription
+ * Students can cancel their own subscription; Admins/Branch Admins can cancel within authorized scope
+ */
+async function cancelSubscription(req, res, next) {
+  try {
+    const subId = parseInt(req.params.id, 10);
+    if (!subId || isNaN(subId)) {
+      return res.status(400).json({ success: false, message: 'Invalid subscription ID.' });
+    }
+
+    const sub = await prisma.subscription.findUnique({
+      where: { id: subId },
+      include: { plan: true, student: true },
+    });
+
+    if (!sub) {
+      return res.status(404).json({ success: false, message: 'Subscription not found.' });
+    }
+
+    if (req.user.role === 'STUDENT') {
+      if (!req.student || sub.studentId !== req.student.id) {
+        return res.status(403).json({ success: false, message: 'Access denied.' });
+      }
+    } else if (!['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)) {
+      const userBranchId = req.user.branchId || req.user.adminProfile?.branchId;
+      if (!userBranchId || sub.student?.branchId !== userBranchId) {
+        return res.status(403).json({ success: false, message: 'Access denied.' });
+      }
+    }
+
+    if (!['ACTIVE', 'QUEUED', 'PENDING'].includes(sub.status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Subscription is already ${sub.status}.`,
+      });
+    }
+
+    await prisma.subscription.update({
+      where: { id: sub.id },
+      data: { status: 'CANCELLED' },
+    });
+
+    await syncStudentSubscriptions(prisma, sub.studentId);
+
+    await recordAudit({
+      actorId: req.user.id,
+      actorName: req.student?.fullName || req.user.name || req.user.email,
+      actorRole: req.user.role,
+      branchId: sub.branchId || sub.student?.branchId || undefined,
+      action: 'SUBSCRIPTION_CANCELLED',
+      entityType: 'SUBSCRIPTION',
+      entityId: String(sub.id),
+      beforeState: { status: sub.status, planId: sub.planId },
+      afterState: { status: 'CANCELLED' },
+      req,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `Subscription '${sub.plan?.name || ''}' cancelled successfully.`,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   getSubscriptionPlans,
   createSubscriptionPlan,
@@ -1251,4 +1318,5 @@ module.exports = {
   getPaymentReceipt,
   verifyReceiptIntegrity,
   handlePaymentWebhook,
+  cancelSubscription,
 };

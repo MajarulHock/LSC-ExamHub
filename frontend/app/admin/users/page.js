@@ -54,6 +54,7 @@ function UserManagementContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const roleParam = searchParams.get('role');
+  const branchParam = searchParams.get('branchId');
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
   const isAdmin = currentUser?.role === 'ADMIN';
   const isBranchAdmin = currentUser?.role === 'BRANCH_ADMIN';
@@ -87,10 +88,12 @@ function UserManagementContent() {
 
   // Filters for Users
   const [searchQuery, setSearchQuery] = useState('');
+  const [branchFilter, setBranchFilter] = useState(branchParam || 'ALL');
   const [roleFilter, setRoleFilter] = useState(roleParam || 'ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [userPage, setUserPage] = useState(1);
   const [userMeta, setUserMeta] = useState({ page: 1, limit: 25, total: 0, totalPages: 1 });
+  const [summaryCounts, setSummaryCounts] = useState(null);
   const searchMountRef = useRef(true);
 
   useEffect(() => {
@@ -98,6 +101,12 @@ function UserManagementContent() {
       setRoleFilter(roleParam);
     }
   }, [roleParam]);
+
+  useEffect(() => {
+    if (branchParam) {
+      setBranchFilter(branchParam);
+    }
+  }, [branchParam]);
 
   // Filters for Requests
   const [requestStatusFilter, setRequestStatusFilter] = useState('ALL');
@@ -209,27 +218,37 @@ function UserManagementContent() {
   };
 
   // Load All Users
-  const loadUsers = async (targetPage = userPage) => {
+  const loadUsers = async (targetPage = userPage, overrides = {}) => {
     if (!isAuthorized) return;
     try {
       setLoading(true);
+      const effectiveRole = overrides.role !== undefined ? overrides.role : roleFilter;
+      const effectiveBranch = overrides.branchId !== undefined ? overrides.branchId : branchFilter;
+      const effectiveStatus = overrides.status !== undefined ? overrides.status : statusFilter;
       const params = new URLSearchParams();
       params.append('page', String(targetPage));
       params.append('limit', '25');
       if (searchQuery) params.append('search', searchQuery);
-      if (roleFilter !== 'ALL') params.append('role', roleFilter);
-      if (statusFilter !== 'ALL') params.append('status', statusFilter);
+      if ((isSuperAdmin || isAdmin) && effectiveBranch && effectiveBranch !== 'ALL') {
+        params.append('branchId', effectiveBranch);
+      }
+      if (effectiveRole !== 'ALL') params.append('role', effectiveRole);
+      if (effectiveStatus !== 'ALL') params.append('status', effectiveStatus);
 
-      const res = await api.get(`/users?${params.toString()}`);
+      const res = await api.get(`/users?${params.toString()}`, {}, { bypassCache: true });
       if (res.success && res.data) {
         setUsers(res.data);
-        if (res.meta) {
+        const pageInfo = res.meta || res.pagination;
+        if (pageInfo) {
           setUserMeta({
-            page: res.meta.page || targetPage,
-            limit: res.meta.limit || 25,
-            total: res.meta.total ?? res.data.length,
-            totalPages: Math.max(1, res.meta.totalPages || 1),
+            page: pageInfo.page || targetPage,
+            limit: pageInfo.limit || 25,
+            total: pageInfo.total ?? res.data.length,
+            totalPages: Math.max(1, pageInfo.totalPages || 1),
           });
+        }
+        if (res.counts) {
+          setSummaryCounts(res.counts);
         }
       }
     } catch (err) {
@@ -247,7 +266,7 @@ function UserManagementContent() {
       const params = new URLSearchParams();
       if (requestStatusFilter !== 'ALL') params.append('status', requestStatusFilter);
 
-      const res = await api.get(`/user-requests?${params.toString()}`);
+      const res = await api.get(`/user-requests?${params.toString()}`, {}, { bypassCache: true });
       if (res.success && res.data) {
         setRequests(res.data);
       }
@@ -279,7 +298,7 @@ function UserManagementContent() {
       setUserPage(1);
       loadUsers(1);
     }
-  }, [isAuthorized, roleFilter, statusFilter]);
+  }, [isAuthorized, branchFilter, roleFilter, statusFilter]);
 
   useEffect(() => {
     if (isAuthorized) {
@@ -317,13 +336,53 @@ function UserManagementContent() {
 
   // Metrics
   const metrics = useMemo(() => {
-    const total = userMeta.total || users.length;
-    const admins = users.filter((u) => ['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN'].includes(u.role)).length;
-    const faculty = users.filter((u) => ['TEACHER', 'EXAM_CONTROLLER', 'BRANCH_STAFF'].includes(u.role)).length;
-    const students = users.filter((u) => u.role === 'STUDENT').length;
+    const total = summaryCounts?.total ?? (userMeta.total || users.length);
+    const admins = summaryCounts?.admins ?? users.filter((u) => ['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN'].includes(u.role)).length;
+    const faculty = summaryCounts?.faculty ?? users.filter((u) => ['TEACHER', 'EXAM_CONTROLLER', 'BRANCH_STAFF'].includes(u.role)).length;
+    const students = summaryCounts?.students ?? users.filter((u) => u.role === 'STUDENT').length;
     const pendingReqs = requests.filter((r) => r.status === 'PENDING').length;
     return { total, admins, faculty, students, pendingReqs };
-  }, [users, requests]);
+  }, [summaryCounts, userMeta.total, users, requests]);
+
+  const roleFilterOptions = useMemo(() => {
+    if (isBranchAdmin) {
+      return [
+        { value: 'ALL', label: 'All Branch Roles' },
+        { value: 'BRANCH_ADMIN', label: 'Branch Admin' },
+        { value: 'TEACHER', label: 'Faculty / Teacher' },
+        { value: 'EXAM_CONTROLLER', label: 'Exam Controller' },
+        { value: 'BRANCH_STAFF', label: 'Branch Staff' },
+        { value: 'STUDENT', label: 'Student' },
+      ];
+    }
+    if (branchFilter === 'GLOBAL') {
+      return [
+        { value: 'ALL', label: 'All Global Roles' },
+        { value: 'SUPER_ADMIN', label: 'Super Admin' },
+        { value: 'ADMIN', label: 'Admin' },
+      ];
+    }
+    if (branchFilter !== 'ALL') {
+      return [
+        { value: 'ALL', label: 'All Branch Roles' },
+        { value: 'BRANCH_ADMIN', label: 'Branch Admin' },
+        { value: 'BRANCH_STAFF', label: 'Branch Staff' },
+        { value: 'EXAM_CONTROLLER', label: 'Exam Controller' },
+        { value: 'TEACHER', label: 'Faculty / Teacher' },
+        { value: 'STUDENT', label: 'Student' },
+      ];
+    }
+    return [
+      { value: 'ALL', label: 'All Roles' },
+      { value: 'SUPER_ADMIN', label: 'Super Admin' },
+      { value: 'ADMIN', label: 'Admin' },
+      { value: 'BRANCH_ADMIN', label: 'Branch Admin' },
+      { value: 'BRANCH_STAFF', label: 'Branch Staff' },
+      { value: 'EXAM_CONTROLLER', label: 'Exam Controller' },
+      { value: 'TEACHER', label: 'Faculty / Teacher' },
+      { value: 'STUDENT', label: 'Student' },
+    ];
+  }, [isBranchAdmin, branchFilter]);
 
   // -------------------------------------------------------------
   // Super Admin / Admin / Branch Admin: Direct Create User
@@ -392,6 +451,8 @@ function UserManagementContent() {
       }
 
       if (res.success) {
+        api.invalidateCache();
+        const createdRole = createForm.role;
         setFeedback({ type: 'success', message: res.message });
         setShowCreateModal(false);
         setStudentFormStep(1);
@@ -399,7 +460,12 @@ function UserManagementContent() {
         setCreateForm(INITIAL_CREATE_FORM);
         setStudentDocumentFile(null);
         setStudentProfileImageFile(null);
-        loadUsers();
+        if (roleFilter !== 'ALL' && roleFilter !== createdRole) {
+          setRoleFilter('ALL');
+          loadUsers(1, { role: 'ALL' });
+        } else {
+          loadUsers(1);
+        }
       }
     } catch (err) {
       const errMessage = err.message || 'Failed to create user.';
@@ -849,7 +915,7 @@ function UserManagementContent() {
           }`}
         >
           <Users className="w-4 h-4" />
-          <span>All System Users ({users.length})</span>
+          <span>All System Users ({userMeta.total || users.length})</span>
         </button>
 
         <button
@@ -876,8 +942,8 @@ function UserManagementContent() {
       {activeTab === 'users' && (
         <div key="users" className="space-y-4 animate-tab-fade">
           {/* Filters Bar */}
-          <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
-            <div className="relative w-full md:w-80">
+          <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="relative w-full lg:w-72">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -888,23 +954,46 @@ function UserManagementContent() {
               />
             </div>
 
-            <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full lg:w-auto lg:min-w-[520px]">
+              {(isSuperAdmin || isAdmin) && (
+                <Select
+                  id="users-branch-filter"
+                  aria-label="Filter by Branch"
+                  placeholder=""
+                  value={branchFilter}
+                  onChange={(e) => {
+                    const nextBranch = e.target.value;
+                    setBranchFilter(nextBranch);
+                    if (nextBranch === 'GLOBAL' && !['ALL', 'SUPER_ADMIN', 'ADMIN'].includes(roleFilter)) {
+                      setRoleFilter('ALL');
+                    } else if (nextBranch !== 'ALL' && nextBranch !== 'GLOBAL' && ['SUPER_ADMIN', 'ADMIN'].includes(roleFilter)) {
+                      setRoleFilter('ALL');
+                    }
+                  }}
+                  options={[
+                    { value: 'ALL', label: 'All Branches' },
+                    { value: 'GLOBAL', label: 'Global / Head Office' },
+                    ...branches.map((b) => ({
+                      value: String(b.id),
+                      label: `${b.name} (${b.branchCode})`,
+                    })),
+                  ]}
+                />
+              )}
+
               <Select
+                id="users-role-filter"
+                aria-label="Filter by Role"
+                placeholder=""
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                options={[
-                  { value: 'ALL', label: 'All Roles' },
-                  { value: 'SUPER_ADMIN', label: 'Super Admin' },
-                  { value: 'ADMIN', label: 'Admin' },
-                  { value: 'BRANCH_ADMIN', label: 'Branch Admin' },
-                  { value: 'BRANCH_STAFF', label: 'Branch Staff' },
-                  { value: 'EXAM_CONTROLLER', label: 'Exam Controller' },
-                  { value: 'TEACHER', label: 'Faculty / Teacher' },
-                  { value: 'STUDENT', label: 'Student' },
-                ]}
+                options={roleFilterOptions}
               />
 
               <Select
+                id="users-status-filter"
+                aria-label="Filter by Status"
+                placeholder=""
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 options={[
@@ -912,6 +1001,7 @@ function UserManagementContent() {
                   { value: 'ACTIVE', label: 'Active' },
                   { value: 'PENDING', label: 'Pending' },
                   { value: 'SUSPENDED', label: 'Suspended' },
+                  { value: 'BLOCKED', label: 'Blocked' },
                 ]}
               />
             </div>
@@ -961,6 +1051,7 @@ function UserManagementContent() {
                       </th>
                       <th className="py-3 px-4">User</th>
                       <th className="py-3 px-4">Role</th>
+                      <th className="py-3 px-4">Branch</th>
                       <th className="py-3 px-4">Identifier / Title</th>
                       <th className="py-3 px-4">Contact</th>
                       <th className="py-3 px-4">Status</th>
@@ -999,6 +1090,18 @@ function UserManagementContent() {
 
                           <td className="py-3 px-4 whitespace-nowrap">
                             {getRoleBadge(u.role)}
+                          </td>
+
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            {u.branch ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-100 text-gray-800 font-semibold text-[11px]">
+                                {u.branch.name}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded bg-purple-50 text-purple-800 font-semibold text-[11px]">
+                                Global / HO
+                              </span>
+                            )}
                           </td>
 
                           <td className="py-3 px-4 text-gray-600">
@@ -1373,6 +1476,7 @@ function UserManagementContent() {
                   ? [
                       { value: 'EXAM_CONTROLLER', label: '📋 Branch Exam Controller' },
                       { value: 'TEACHER', label: '👨‍🏫 Branch Teacher / Faculty' },
+                      { value: 'BRANCH_STAFF', label: '👥 Branch Staff' },
                       { value: 'STUDENT', label: '🎓 Branch Student' },
                     ]
                   : [
@@ -1807,7 +1911,15 @@ function UserManagementContent() {
               disabled={editModal.user?.id === currentUser?.id}
               value={editForm.role}
               onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
-              options={[
+              options={
+                isBranchAdmin
+                  ? [
+                      { value: 'STUDENT', label: '🎓 Branch Student' },
+                      { value: 'TEACHER', label: '👨‍🏫 Faculty / Teacher' },
+                      { value: 'EXAM_CONTROLLER', label: '📋 Exam Controller' },
+                      { value: 'BRANCH_STAFF', label: '👥 Branch Staff' },
+                    ]
+                  : [
                 {
                   value: 'STUDENT',
                   label: `🎓 Student${(!editForm.branchId || editForm.branchId === 'GLOBAL') ? ' (Branch required)' : ''}`,
@@ -1846,7 +1958,8 @@ function UserManagementContent() {
                   : []),
                 ...(isSuperAdmin || isAdmin ? [{ value: 'ADMIN', label: '⚙️ Administrator' }] : []),
                 ...(isSuperAdmin ? [{ value: 'SUPER_ADMIN', label: '👑 Super Administrator' }] : []),
-              ]}
+              ]
+              }
               helperText={
                 editModal.user?.id === currentUser?.id
                   ? 'Self role change disabled'

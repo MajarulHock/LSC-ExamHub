@@ -238,13 +238,13 @@ export default function AdminExamsPage() {
   const loadData = async () => {
     try {
       const [examsRes, qRes, courseRes, studentsRes, plansRes, curSubRes, curClsRes] = await Promise.all([
-        api.get('/exams'),
-        api.get('/questions?limit=1000'),
-        api.get('/courses'),
-        api.get('/students?limit=500').catch(() => ({ data: [] })),
-        api.get('/subscriptions/plans').catch(() => ({ data: [] })),
-        api.get('/curriculum/subjects').catch(() => ({ data: [] })),
-        api.get('/curriculum/classes').catch(() => ({ data: [] })),
+        api.get('/exams', {}, { bypassCache: true }),
+        api.get('/questions?limit=1000', {}, { bypassCache: true }),
+        api.get('/courses', {}, { bypassCache: true }),
+        api.get('/students?limit=500', {}, { bypassCache: true }).catch(() => ({ data: [] })),
+        api.get('/subscriptions/plans', {}, { bypassCache: true }).catch(() => ({ data: [] })),
+        api.get('/curriculum/subjects', {}, { bypassCache: true }).catch(() => ({ data: [] })),
+        api.get('/curriculum/classes', {}, { bypassCache: true }).catch(() => ({ data: [] })),
       ]);
       if (examsRes.success && examsRes.data) setExams(examsRes.data);
       if (qRes.success && qRes.data) setQuestions(qRes.data);

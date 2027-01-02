@@ -13,6 +13,7 @@ import Card from '../../../components/ui/Card';
 import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import Modal from '../../../components/ui/Modal';
+import ConfirmModal from '../../../components/ui/ConfirmModal';
 import CoursePurchaseModal from '../../../components/student/CoursePurchaseModal';
 import PriceDisplay from '../../../components/ui/PriceDisplay';
 import CourseHighlightsPanel from '../../../components/courses/CourseHighlightsPanel';
@@ -42,16 +43,18 @@ export default function StudentCoursesPage() {
   const [previewCert, setPreviewCert] = useState(null);
   const [purchaseCourse, setPurchaseCourse] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
+  const [cancelCourseTarget, setCancelCourseTarget] = useState(null);
+  const [cancellingCourse, setCancellingCourse] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadCoursesData = useCallback(async () => {
     try {
       const profileId = user?.studentProfile?.id;
       const [res, certRes, profileRes, paymentsRes] = await Promise.all([
-        api.get('/courses'),
-        api.get('/certificates').catch(() => ({ data: [] })),
-        profileId ? api.get(`/students/${profileId}`).catch(() => ({ data: null })) : Promise.resolve(null),
-        api.get('/subscriptions/payments/my').catch(() => ({ data: [] })),
+        api.get('/courses', {}, { bypassCache: true }),
+        api.get('/certificates', {}, { bypassCache: true }).catch(() => ({ data: [] })),
+        profileId ? api.get(`/students/${profileId}`, {}, { bypassCache: true }).catch(() => ({ data: null })) : Promise.resolve(null),
+        api.get('/subscriptions/payments/my', {}, { bypassCache: true }).catch(() => ({ data: [] })),
       ]);
 
       if (res?.success && Array.isArray(res.data)) {
@@ -64,7 +67,10 @@ export default function StudentCoursesPage() {
       const idSet = new Set();
       if (profileRes?.success && profileRes.data) {
         const sp = profileRes.data;
-        if (sp.courseId) idSet.add(sp.courseId);
+        const inactiveCourseIds = new Set(
+          (sp.enrollments || []).filter((e) => e.status !== 'ACTIVE').map((e) => e.courseId)
+        );
+        if (sp.courseId && !inactiveCourseIds.has(sp.courseId)) idSet.add(sp.courseId);
         (sp.enrollments || []).forEach((enr) => {
           if (enr.status === 'ACTIVE') idSet.add(enr.courseId);
         });
@@ -91,6 +97,23 @@ export default function StudentCoursesPage() {
   useEffect(() => {
     loadCoursesData();
   }, [loadCoursesData]);
+
+  const handleConfirmCancelCourse = async () => {
+    if (!cancelCourseTarget) return;
+    setCancellingCourse(true);
+    try {
+      const res = await api.post(`/courses/${cancelCourseTarget.id}/cancel`);
+      if (res?.success) {
+        setStatusMessage(res.message || `Cancelled enrollment in "${cancelCourseTarget.name}".`);
+        setCancelCourseTarget(null);
+        await Promise.all([loadCoursesData(), refreshUser()]);
+      }
+    } catch (err) {
+      setStatusMessage(err?.message || 'Unable to cancel course enrollment.');
+    } finally {
+      setCancellingCourse(false);
+    }
+  };
 
   const enrolledCourses = courses.filter((c) => enrolledIds.has(c.id));
   const availableCourses = courses.filter((c) => !enrolledIds.has(c.id));
@@ -285,13 +308,21 @@ export default function StudentCoursesPage() {
                     )}
                   </div>
 
-                  <div className="flex-shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
                     <Link href="/student/materials">
                       <Button size="sm">
                         Open Study Materials
                         <ArrowRight className="w-4 h-4 ml-1.5" />
                       </Button>
                     </Link>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setCancelCourseTarget(course)}
+                      className="border-red-200 text-red-700 hover:bg-red-50"
+                    >
+                      Cancel Course
+                    </Button>
                   </div>
                 </div>
 
@@ -397,6 +428,17 @@ export default function StudentCoursesPage() {
           setStatusMessage(res.message || 'Course purchase completed.');
           await Promise.all([loadCoursesData(), refreshUser()]);
         }}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(cancelCourseTarget)}
+        onClose={() => !cancellingCourse && setCancelCourseTarget(null)}
+        onConfirm={handleConfirmCancelCourse}
+        title="Cancel Course Enrollment"
+        message={`Cancel your enrollment in "${cancelCourseTarget?.name || ''}"? You can re-enroll or be re-assigned once cancelled.`}
+        confirmLabel="Confirm Cancellation"
+        tone="danger"
+        loading={cancellingCourse}
       />
     </div>
   );

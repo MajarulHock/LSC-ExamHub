@@ -10,9 +10,66 @@ const { parseCsvToRows } = require('../../utils/csvParser');
 const { parseSpreadsheetUpload } = require('../../utils/spreadsheetEngine');
 const { syncStudentSubscriptions } = require('../subscriptions/subscription.service');
 const { analyzeLinkSafety, assertSafeLink, inspectValueForVulgarLinks, isSafeLinkForUse } = require('../../utils/linkFilter');
+const { buildBranchConductedCoursesWhere, isCourseAllowedForBranch } = require('../branches/branchCourse.service');
 
 const MAX_MATERIAL_PDF_BYTES = 10 * 1024 * 1024; // 10 MB
 const MAX_MATERIAL_IMAGE_BYTES = 1 * 1024 * 1024; // 1 MB
+
+let materialSchemaPromise = null;
+async function ensureMaterialBranchSchema() {
+  if (materialSchemaPromise) return materialSchemaPromise;
+  materialSchemaPromise = (async () => {
+    try {
+      const cols = await prisma.$queryRawUnsafe(`SHOW COLUMNS FROM course_materials`);
+      const colNames = new Set((cols || []).map((c) => String(c.Field || '').toLowerCase()));
+      let altered = false;
+      if (!colNames.has('branchid')) {
+        await dbAddMaterialBranchColumn();
+        altered = true;
+      }
+      if (!colNames.has('scope')) {
+        await prisma.$executeRawUnsafe(
+          `ALTER TABLE course_materials ADD COLUMN scope ENUM('GLOBAL','BRANCH') NOT NULL DEFAULT 'GLOBAL'`
+        );
+        altered = true;
+      }
+      if (altered) {
+        await prisma.$executeRawUnsafe(`
+          UPDATE course_materials cm
+          INNER JOIN courses c ON c.id = cm.courseId
+          SET cm.branchId = c.branchId, cm.scope = c.scope
+          WHERE cm.branchId IS NULL AND c.branchId IS NOT NULL
+        `).catch(() => {});
+      }
+    } catch (err) {
+      materialSchemaPromise = null;
+      throw err;
+    }
+  })();
+  return materialSchemaPromise;
+}
+
+async function dbAddMaterialBranchColumn() {
+  await prisma.$executeRawUnsafe(`ALTER TABLE course_materials ADD COLUMN branchId INT NULL`);
+  await prisma.$executeRawUnsafe(
+    `ALTER TABLE course_materials ADD INDEX course_materials_scope_branchId_status_idx (scope, branchId, status)`
+  ).catch(() => {});
+  await prisma.$executeRawUnsafe(
+    `ALTER TABLE course_materials ADD CONSTRAINT course_materials_branchId_fkey FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE SET NULL ON UPDATE CASCADE`
+  ).catch(() => {});
+}
+
+function resolveActorBranchId(user) {
+  if (!user) return null;
+  return (
+    user.branchId ||
+    user.studentProfile?.branchId ||
+    user.teacherProfile?.branchId ||
+    user.staffProfile?.branchId ||
+    user.adminProfile?.branchId ||
+    null
+  );
+}
 
 function removeUploadedTempFile(filePath) {
   if (!filePath) return;
@@ -24,6 +81,7 @@ function removeUploadedTempFile(filePath) {
  */
 async function getAllMaterials(req, res, next) {
   try {
+    await ensureMaterialBranchSchema();
     const courseId = req.query.courseId ? parseInt(req.query.courseId, 10) : undefined;
     const classLevel = req.query.classLevel || undefined;
     const topic = req.query.topic || undefined;
@@ -32,6 +90,7 @@ async function getAllMaterials(req, res, next) {
     const type = req.query.type || undefined;
     const search = req.query.search ? req.query.search.trim() : '';
 
+    const andConditions = [];
     const where = {
       status: 'ACTIVE',
       ...(courseId ? { courseId } : {}),
@@ -51,8 +110,16 @@ async function getAllMaterials(req, res, next) {
         : {}),
     };
 
-    // Data Scoping: Students only see study materials for their enrolled Courses (primary or StudentEnrollment) and Class
-    if (req.user.role === 'STUDENT' && req.student) {
+    const isSuperOrGlobalAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    const userBranchId = resolveActorBranchId(req.user);
+
+    if (isSuperOrGlobalAdmin) {
+      if (req.query.branchId === 'GLOBAL') {
+        andConditions.push({ scope: 'GLOBAL', branchId: null });
+      } else if (req.query.branchId && !isNaN(parseInt(req.query.branchId, 10))) {
+        andConditions.push({ branchId: parseInt(req.query.branchId, 10) });
+      }
+    } else if (req.user.role === 'STUDENT' && req.student) {
       const studentClass = req.student.classLevel;
       const enrollmentRows = await prisma.studentEnrollment.findMany({
         where: { studentId: req.student.id, status: 'ACTIVE' },
@@ -65,23 +132,60 @@ async function getAllMaterials(req, res, next) {
         ])
       );
 
-      const studentConditions = [];
       if (studentClass) {
-        studentConditions.push({ OR: [{ classLevel: studentClass }, { classLevel: null }] });
+        andConditions.push({ OR: [{ classLevel: studentClass }, { classLevel: null }] });
       }
       if (enrolledCourseIds.length > 0) {
-        studentConditions.push({ courseId: { in: enrolledCourseIds } });
+        andConditions.push({ courseId: { in: enrolledCourseIds } });
+      } else {
+        andConditions.push({ id: -1 });
       }
-      if (studentConditions.length > 0) {
-        where.AND = studentConditions;
+
+      if (req.student.branchId) {
+        const branchScope = await buildBranchConductedCoursesWhere(prisma, req.student.branchId);
+        andConditions.push({
+          OR: [
+            { branchId: req.student.branchId },
+            ...(branchScope.isRestricted
+              ? (branchScope.assignedGlobalCourseIds.length > 0
+                  ? [{ scope: 'GLOBAL', branchId: null, courseId: { in: branchScope.assignedGlobalCourseIds } }]
+                  : [])
+              : [{ scope: 'GLOBAL', branchId: null }]),
+          ],
+        });
       }
+    } else {
+      // Branch Admin, Teacher, Exam Controller, Branch Staff: strict branch scoping
+      if (!userBranchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. Account is not assigned to any institution branch.',
+          code: 'NO_BRANCH_ASSIGNMENT',
+        });
+      }
+      const branchScope = await buildBranchConductedCoursesWhere(prisma, userBranchId);
+      andConditions.push({
+        OR: [
+          { branchId: userBranchId },
+          ...(branchScope.isRestricted
+            ? (branchScope.assignedGlobalCourseIds.length > 0
+                ? [{ scope: 'GLOBAL', branchId: null, courseId: { in: branchScope.assignedGlobalCourseIds } }]
+                : [])
+            : [{ scope: 'GLOBAL', branchId: null }]),
+        ],
+      });
+    }
+
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
     }
 
     const materials = await prisma.courseMaterial.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       include: {
-        course: { select: { id: true, name: true, code: true } },
+        course: { select: { id: true, name: true, code: true, scope: true, branchId: true } },
+        branch: { select: { id: true, name: true, branchCode: true } },
         subject: { select: { id: true, name: true } },
         chapter: { select: { id: true, title: true } },
       },
@@ -109,9 +213,11 @@ async function getAllMaterials(req, res, next) {
  */
 async function uploadMaterial(req, res, next) {
   try {
+    await ensureMaterialBranchSchema();
     const { courseId, classLevel, topic, subjectId, chapterId, title, description, type, isDownloadable } = req.body;
 
     if (!courseId || !title) {
+      if (req.file?.path) removeUploadedTempFile(req.file.path);
       return res.status(400).json({
         success: false,
         message: 'Course ID and title are required.',
@@ -119,20 +225,48 @@ async function uploadMaterial(req, res, next) {
       });
     }
 
-    if (req.user.role === 'BRANCH_ADMIN') {
-      const targetCourse = await prisma.course.findUnique({
-        where: { id: parseInt(courseId, 10) },
-      });
-      if (!targetCourse) {
-        return res.status(404).json({ success: false, message: 'Course not found.' });
-      }
-      if (targetCourse.scope !== 'GLOBAL' && targetCourse.branchId !== req.user.branchId) {
+    const parsedCourseId = parseInt(courseId, 10);
+    const targetCourse = await prisma.course.findUnique({
+      where: { id: parsedCourseId },
+    });
+    if (!targetCourse) {
+      if (req.file?.path) removeUploadedTempFile(req.file.path);
+      return res.status(404).json({ success: false, message: 'Selected course not found.' });
+    }
+
+    const isSuperOrGlobalAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    const userBranchId = resolveActorBranchId(req.user);
+
+    let materialScope = 'GLOBAL';
+    let materialBranchId = null;
+
+    if (!isSuperOrGlobalAdmin) {
+      if (!userBranchId) {
+        if (req.file?.path) removeUploadedTempFile(req.file.path);
         return res.status(403).json({
           success: false,
-          message: 'Access denied. You can only upload materials to courses belonging to your branch.',
+          message: 'Access denied. Account is not assigned to any branch.',
+          code: 'NO_BRANCH_ASSIGNMENT',
+        });
+      }
+      const allowedCheck = await isCourseAllowedForBranch(prisma, userBranchId, targetCourse);
+      if (!allowedCheck.allowed) {
+        if (req.file?.path) removeUploadedTempFile(req.file.path);
+        return res.status(403).json({
+          success: false,
+          message: allowedCheck.reason || 'Access denied. You can only add study material to courses offered by your branch.',
           code: 'CROSS_BRANCH_DENIED',
         });
       }
+      // Always tag branch-created notes with their own branch so other branches never see or get them
+      materialScope = 'BRANCH';
+      materialBranchId = userBranchId;
+    } else if (targetCourse.scope === 'BRANCH' && targetCourse.branchId) {
+      materialScope = 'BRANCH';
+      materialBranchId = targetCourse.branchId;
+    } else if (req.body.branchId && !isNaN(parseInt(req.body.branchId, 10))) {
+      materialScope = 'BRANCH';
+      materialBranchId = parseInt(req.body.branchId, 10);
     }
 
     const requestedType = (type || '').toString().trim().toUpperCase();
@@ -223,7 +357,9 @@ async function uploadMaterial(req, res, next) {
 
     const material = await prisma.courseMaterial.create({
       data: {
-        courseId: parseInt(courseId, 10),
+        courseId: parsedCourseId,
+        branchId: materialBranchId,
+        scope: materialScope,
         classLevel: classLevel ? classLevel.trim() : null,
         topic: topic ? topic.trim() : null,
         subjectId: subjectId ? parseInt(subjectId, 10) : null,
@@ -267,6 +403,7 @@ async function uploadMaterial(req, res, next) {
  */
 async function downloadMaterial(req, res, next) {
   try {
+    await ensureMaterialBranchSchema();
     const materialId = parseInt(req.params.id, 10);
     if (!materialId || isNaN(materialId)) {
       return res.status(400).json({ success: false, message: 'Invalid material ID.' });
@@ -285,6 +422,29 @@ async function downloadMaterial(req, res, next) {
       });
     }
 
+    const isSuperOrGlobalAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    const actorBranchId = resolveActorBranchId(req.user);
+
+    if (!isSuperOrGlobalAdmin && req.user.role !== 'STUDENT') {
+      if (material.branchId && material.branchId !== actorBranchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. This study material belongs to another branch.',
+          code: 'CROSS_BRANCH_DENIED',
+        });
+      }
+      if (!material.branchId && material.course && actorBranchId) {
+        const allowedCheck = await isCourseAllowedForBranch(prisma, actorBranchId, material.course);
+        if (!allowedCheck.allowed) {
+          return res.status(403).json({
+            success: false,
+            message: 'Access denied. This study material is not enabled for your branch.',
+            code: 'CROSS_BRANCH_DENIED',
+          });
+        }
+      }
+    }
+
     // Check authorization for students
     if (req.user.role === 'STUDENT') {
       if (!req.student) {
@@ -296,12 +456,29 @@ async function downloadMaterial(req, res, next) {
       }
 
       // Enforce branch & course enrollment check before granting access
+      if (material.branchId && req.student.branchId !== material.branchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. This material belongs to another branch.',
+          code: 'CROSS_BRANCH_DENIED',
+        });
+      }
       if (material.course?.scope === 'BRANCH' && material.course.branchId && req.student.branchId !== material.course.branchId) {
         return res.status(403).json({
           success: false,
           message: 'Access denied. This material belongs to another branch.',
           code: 'CROSS_BRANCH_DENIED',
         });
+      }
+      if (!material.branchId && material.course && req.student.branchId) {
+        const allowedCheck = await isCourseAllowedForBranch(prisma, req.student.branchId, material.course);
+        if (!allowedCheck.allowed) {
+          return res.status(403).json({
+            success: false,
+            message: 'Access denied. This material is not offered by your branch.',
+            code: 'CROSS_BRANCH_DENIED',
+          });
+        }
       }
 
       const enrollmentRows = await prisma.studentEnrollment.findMany({
@@ -390,11 +567,13 @@ async function downloadMaterial(req, res, next) {
  */
 async function getMaterialById(req, res, next) {
   try {
+    await ensureMaterialBranchSchema();
     const id = parseInt(req.params.id, 10);
     const material = await prisma.courseMaterial.findUnique({
       where: { id },
       include: {
         course: true,
+        branch: { select: { id: true, name: true, branchCode: true } },
         subject: true,
         chapter: true,
       },
@@ -406,6 +585,28 @@ async function getMaterialById(req, res, next) {
         message: 'Material not found or inactive.',
         code: 'MATERIAL_NOT_FOUND',
       });
+    }
+
+    const isSuperOrGlobalAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    const actorBranchId = resolveActorBranchId(req.user);
+    if (!isSuperOrGlobalAdmin) {
+      if (material.branchId && material.branchId !== actorBranchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. This material belongs to another branch.',
+          code: 'CROSS_BRANCH_DENIED',
+        });
+      }
+      if (!material.branchId && material.course && actorBranchId) {
+        const allowedCheck = await isCourseAllowedForBranch(prisma, actorBranchId, material.course);
+        if (!allowedCheck.allowed) {
+          return res.status(403).json({
+            success: false,
+            message: 'Access denied. This material is not offered by your branch.',
+            code: 'CROSS_BRANCH_DENIED',
+          });
+        }
+      }
     }
 
     const safeMaterial =
@@ -427,6 +628,7 @@ async function getMaterialById(req, res, next) {
  */
 async function deleteMaterial(req, res, next) {
   try {
+    await ensureMaterialBranchSchema();
     const materialId = parseInt(req.params.id, 10);
 
     if (req.user.role === 'BRANCH_ADMIN') {
@@ -437,7 +639,8 @@ async function deleteMaterial(req, res, next) {
       if (!existing) {
         return res.status(404).json({ success: false, message: 'Material not found.' });
       }
-      if (existing.course?.branchId !== req.user.branchId) {
+      const ownerBranchId = existing.branchId || existing.course?.branchId || null;
+      if (ownerBranchId !== req.user.branchId) {
         return res.status(403).json({
           success: false,
           message: 'Access denied. You can only delete materials belonging to your branch.',
@@ -475,6 +678,16 @@ async function deleteMaterial(req, res, next) {
  */
 async function bulkUploadMaterials(req, res, next) {
   try {
+    await ensureMaterialBranchSchema();
+    const isSuperOrGlobalAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    const userBranchId = resolveActorBranchId(req.user);
+    if (!isSuperOrGlobalAdmin && !userBranchId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied. Account is not assigned to any branch.',
+        code: 'NO_BRANCH_ASSIGNMENT',
+      });
+    }
     const defaultCourseId = req.body?.courseId && !isNaN(parseInt(req.body.courseId, 10))
       ? parseInt(req.body.courseId, 10)
       : null;
@@ -543,9 +756,12 @@ async function bulkUploadMaterials(req, res, next) {
         continue;
       }
 
-      if (req.user.role === 'BRANCH_ADMIN' && courseObj.scope !== 'GLOBAL' && courseObj.branchId !== req.user.branchId) {
+      const isAllowed = isSuperOrGlobalAdmin
+        ? { allowed: true }
+        : await isCourseAllowedForBranch(prisma, userBranchId, courseObj);
+      if (!isAllowed.allowed) {
         skippedCount++;
-        errors.push(`Row ${idx + 1} ('${title}'): Access denied for course outside your branch.`);
+        errors.push(`Row ${idx + 1} ('${title}'): ${isAllowed.reason || 'Access denied for course outside your branch.'}`);
         continue;
       }
 
@@ -563,9 +779,18 @@ async function bulkUploadMaterials(req, res, next) {
       const dlRaw = (row.isdownloadable !== undefined ? String(row.isdownloadable) : 'true').toLowerCase().trim();
       const isDownloadable = !['false', '0', 'no'].includes(dlRaw);
 
+      const matScope = !isSuperOrGlobalAdmin
+        ? 'BRANCH'
+        : (courseObj.scope === 'BRANCH' && courseObj.branchId ? 'BRANCH' : 'GLOBAL');
+      const matBranchId = !isSuperOrGlobalAdmin
+        ? userBranchId
+        : (courseObj.scope === 'BRANCH' && courseObj.branchId ? courseObj.branchId : null);
+
       await prisma.courseMaterial.create({
         data: {
           courseId: courseObj.id,
+          branchId: matBranchId,
+          scope: matScope,
           classLevel: (row.classlevel || row.class || defaultClassLevel || '').trim() || null,
           topic: (row.topic || row.subject || defaultTopic || '').trim() || null,
           title,

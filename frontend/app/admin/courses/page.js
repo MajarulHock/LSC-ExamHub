@@ -732,7 +732,7 @@ export default function AdminCoursesPage() {
                       required={form.scope === 'BRANCH'}
                       className="w-full p-2.5 rounded-lg border border-gray-300 text-xs focus:ring-1 focus:ring-emerald-600"
                     >
-                      <option value="">Select Branch...</option>
+                      <option value="" disabled>Select Branch...</option>
                       {branches.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.name} ({b.branchCode})
@@ -872,7 +872,7 @@ export default function AdminCoursesPage() {
                       required={editingCourse.scope === 'BRANCH'}
                       className="w-full p-2.5 rounded-lg border border-gray-300 text-xs focus:ring-1 focus:ring-emerald-600"
                     >
-                      <option value="">Select Branch...</option>
+                      <option value="" disabled>Select Branch...</option>
                       {branches.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.name} ({b.branchCode})

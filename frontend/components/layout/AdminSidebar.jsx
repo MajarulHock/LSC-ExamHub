@@ -59,10 +59,12 @@ export default function AdminSidebar({ mobile = false, onClose }) {
       {
         title: 'BRANCH USERS',
         items: [
+          { name: 'All Branch Users & Roles', href: '/admin/users', icon: UserCog },
           { name: 'Branch Students', href: '/admin/students', icon: Users },
           { name: 'Faculty & Teachers', href: '/admin/users?role=TEACHER', icon: UserCheck },
-          { name: 'Exam Controllers', href: '/admin/assignments', icon: Award },
+          { name: 'Exam Controllers', href: '/admin/users?role=EXAM_CONTROLLER', icon: Award },
           { name: 'Branch Staff', href: '/admin/users?role=BRANCH_STAFF', icon: UserCog },
+          { name: 'Staff & Exam Assignments', href: '/admin/assignments', icon: ClipboardCheck },
         ],
       },
       {

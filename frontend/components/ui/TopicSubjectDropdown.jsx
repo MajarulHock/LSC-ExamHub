@@ -162,7 +162,7 @@ export default function TopicSubjectDropdown({
         onChange={handleSelectChange}
         className={`w-full ${compact ? 'p-2 text-xs' : 'p-2.5 text-xs'} rounded-lg border border-gray-300 bg-white font-medium text-gray-900 focus:outline-none focus:ring-1 focus:ring-emerald-600`}
       >
-        <option value="">{allowAllOption ? allOptionLabel : '-- Select Topic / Subject --'}</option>
+        <option value="" disabled={!allowAllOption}>{allowAllOption ? allOptionLabel : '-- Select Topic / Subject --'}</option>
         {dropdownOptions.map((opt) => (
           <option key={opt.name} value={opt.name}>
             {opt.name}

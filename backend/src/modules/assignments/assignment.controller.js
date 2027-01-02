@@ -75,6 +75,14 @@ async function assignStaffToStudents(req, res, next) {
       select: { id: true },
     });
 
+    if (eligibleStudents.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No valid eligible students selected for assignment.',
+        code: 'NO_STUDENTS_SELECTED',
+      });
+    }
+
     const trimmedNotes = notes ? notes.trim() : null;
     const now = new Date();
     const createdAssignments = await prisma.$transaction(
@@ -363,6 +371,14 @@ async function assignControllerToExams(req, res, next) {
       },
       select: { id: true },
     });
+
+    if (eligibleExams.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No valid eligible examinations selected for assignment.',
+        code: 'NO_EXAMS_SELECTED',
+      });
+    }
 
     const trimmedNotes = notes ? notes.trim() : null;
     const now = new Date();

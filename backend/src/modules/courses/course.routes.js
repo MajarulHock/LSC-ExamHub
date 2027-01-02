@@ -13,9 +13,10 @@ const upload = require('../../middleware/upload');
 router.get('/', optionalAuth, courseController.getAllCourses);
 router.get('/:id', optionalAuth, courseController.getCourseById);
 
-// Student enrollment / purchase route (supports optional couponCode and paymentProof upload)
+// Student enrollment / purchase / cancellation routes (supports optional couponCode and paymentProof upload)
 router.post('/:id/enroll', authenticate, upload.single('paymentProof'), courseController.enrollCourse);
 router.post('/:id/purchase', authenticate, upload.single('paymentProof'), courseController.enrollCourse);
+router.post('/:id/cancel', authenticate, courseController.cancelCourseEnrollment);
 
 // Admin & Faculty creation routes
 router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'TEACHER']), courseController.createCourse);

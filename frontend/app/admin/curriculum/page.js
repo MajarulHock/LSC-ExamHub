@@ -1314,7 +1314,7 @@ export default function AdminCurriculumPage() {
               onChange={(e) => setChapterForm({ ...chapterForm, subjectId: e.target.value })}
               className="w-full p-2.5 rounded-lg border border-gray-300 text-xs bg-white font-medium"
             >
-              <option value="">-- Select Subject --</option>
+              <option value="" disabled>-- Select Subject --</option>
               {subjects.map((s) => (
                 <option key={s.id} value={String(s.id)}>
                   {s.name} ({s.classLevel || 'General'})

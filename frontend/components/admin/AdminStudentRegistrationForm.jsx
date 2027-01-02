@@ -117,10 +117,36 @@ export default function AdminStudentRegistrationForm({
   const [photoMeta, setPhotoMeta] = useState(null);
   const [compressingFiles, setCompressingFiles] = useState(false);
 
+  const isSupportedImg = (file) => {
+    const name = (file?.name || '').toLowerCase();
+    const mime = (file?.type || '').toLowerCase();
+    return ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(mime) || /\.(jpg|jpeg|png|webp)$/i.test(name);
+  };
+  const isSupportedDoc = (file) => {
+    if (isSupportedImg(file)) return true;
+    const name = (file?.name || '').toLowerCase();
+    const mime = (file?.type || '').toLowerCase();
+    return mime === 'application/pdf' || /\.pdf$/i.test(name);
+  };
+
   const handleFilePick = async (e, kind) => {
     const picked = e.target.files?.[0];
     if (!picked) return;
     setErrorMsg && setErrorMsg('');
+    if (kind === 'doc' && !isSupportedDoc(picked)) {
+      setErrorMsg && setErrorMsg(`Unsupported file "${picked.name}" discarded. Only JPG, PNG, WebP, or PDF files are supported.`);
+      e.target.value = '';
+      setDocMeta(null);
+      onDocumentFileChange && onDocumentFileChange(null);
+      return;
+    }
+    if (kind === 'photo' && !isSupportedImg(picked)) {
+      setErrorMsg && setErrorMsg(`Unsupported file "${picked.name}" discarded. Student Photo only accepts JPG, PNG, or WebP images.`);
+      e.target.value = '';
+      setPhotoMeta(null);
+      onProfileImageFileChange && onProfileImageFileChange(null);
+      return;
+    }
     setCompressingFiles(true);
     try {
       const result = await compressDocumentFile(picked);
@@ -563,7 +589,7 @@ export default function AdminStudentRegistrationForm({
                 </label>
                 <input
                   type="file"
-                  accept="image/*,.pdf"
+                  accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
                   onChange={(e) => handleFilePick(e, 'doc')}
                   className="block w-full text-xs text-gray-500 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-white file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-gray-200 rounded-lg bg-white"
                 />
@@ -580,7 +606,7 @@ export default function AdminStudentRegistrationForm({
                 </label>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                   onChange={(e) => handleFilePick(e, 'photo')}
                   className="block w-full text-xs text-gray-500 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-white file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-gray-200 rounded-lg bg-white"
                 />

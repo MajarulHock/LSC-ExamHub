@@ -11,6 +11,23 @@ const {
   resolveInitialExamStatus,
   getStudentExamEligibility,
 } = require('./exam.lifecycle');
+const {
+  buildBranchConductedCoursesWhere,
+  isCourseAllowedForBranch,
+} = require('../branches/branchCourse.service');
+const { invalidateNamespace } = require('../../utils/cacheService');
+
+function resolveActorBranchId(user) {
+  if (!user) return null;
+  return (
+    user.branchId ||
+    user.staffProfile?.branchId ||
+    user.teacherProfile?.branchId ||
+    user.studentProfile?.branchId ||
+    user.adminProfile?.branchId ||
+    null
+  );
+}
 
 /**
  * Get all exams with role-based filtering
@@ -22,9 +39,25 @@ async function getAllExams(req, res, next) {
     const status = req.query.status || undefined;
     const isExamController = req.user.role === 'EXAM_CONTROLLER';
     const isSuperAdmin = req.user.role === 'SUPER_ADMIN';
-    const userBranchId = req.user.branchId || (req.user.adminProfile?.branchId);
+    const isGlobalAdmin = isSuperAdmin || req.user.role === 'ADMIN';
+    const userBranchId = resolveActorBranchId(req.user);
 
     let where = {};
+
+    const buildBranchExamVisibilityWhere = async (bId) => {
+      const branchCourseScope = await buildBranchConductedCoursesWhere(prisma, bId);
+      const orClauses = [{ branchId: bId }];
+      if (!branchCourseScope.isRestricted) {
+        orClauses.push({ scope: 'GLOBAL', branchId: null });
+      } else if (branchCourseScope.assignedGlobalCourseIds.length > 0) {
+        orClauses.push({
+          scope: 'GLOBAL',
+          branchId: null,
+          courseId: { in: branchCourseScope.assignedGlobalCourseIds },
+        });
+      }
+      return { OR: orClauses };
+    };
 
     if (isStudent && req.student) {
       const { orConditions } = await getStudentExamEligibility(req.student, prisma);
@@ -37,47 +70,43 @@ async function getAllExams(req, res, next) {
         OR: orConditions,
       };
       if (req.student.branchId) {
-        where.AND = [
-          {
-            OR: [
-              { scope: 'GLOBAL' },
-              { branchId: req.student.branchId },
-            ],
-          },
-        ];
+        where.AND = [await buildBranchExamVisibilityWhere(req.student.branchId)];
       }
     } else if (isExamController) {
-      // Exam Controllers only see exams assigned to them
-      where = {
-        controllerAssignments: {
-          some: {
-            controllerId: req.user.id,
+      if (!userBranchId) {
+        where = {
+          controllerAssignments: {
+            some: { controllerId: req.user.id },
           },
-        },
-        ...(status ? { status } : {}),
-      };
-      if (userBranchId) {
-        where.AND = [
-          {
-            OR: [
-              { scope: 'GLOBAL' },
-              { branchId: userBranchId },
-            ],
+          ...(status ? { status } : {}),
+        };
+      } else {
+        where = {
+          controllerAssignments: {
+            some: { controllerId: req.user.id },
           },
-        ];
+          ...(status ? { status } : {}),
+          AND: [await buildBranchExamVisibilityWhere(userBranchId)],
+        };
       }
-    } else if (['BRANCH_ADMIN', 'BRANCH_STAFF', 'TEACHER'].includes(req.user.role) && userBranchId) {
-      // Branch roles see global exams and their branch exams
+    } else if (!isGlobalAdmin) {
+      if (!userBranchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. Account is not assigned to any institution branch.',
+          code: 'NO_BRANCH_ASSIGNMENT',
+        });
+      }
       where = {
-        OR: [
-          { scope: 'GLOBAL' },
-          { branchId: userBranchId },
-        ],
+        ...(await buildBranchExamVisibilityWhere(userBranchId)),
         ...(status ? { status } : {}),
       };
     } else {
       if (status) where.status = status;
-      if (isSuperAdmin && req.query.branchId) {
+      if (req.query.branchId === 'GLOBAL') {
+        where.scope = 'GLOBAL';
+        where.branchId = null;
+      } else if (req.query.branchId && !isNaN(parseInt(req.query.branchId, 10))) {
         where.branchId = parseInt(req.query.branchId, 10);
       }
     }
@@ -228,14 +257,37 @@ async function getExamById(req, res, next) {
     }
 
     // Branch Boundary & IDOR Check
-    const isSuperAdmin = req.user.role === 'SUPER_ADMIN';
-    const userBranchId = req.user.branchId || (req.user.adminProfile?.branchId);
-    if (!isSuperAdmin && userBranchId && exam.scope === 'BRANCH' && exam.branchId && exam.branchId !== userBranchId) {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied. This examination belongs to another branch.',
-        code: 'CROSS_BRANCH_DENIED',
-      });
+    const isGlobalAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    const userBranchId = resolveActorBranchId(req.user);
+    if (!isGlobalAdmin) {
+      if (exam.branchId && exam.branchId !== userBranchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. This examination belongs to another branch.',
+          code: 'CROSS_BRANCH_DENIED',
+        });
+      }
+      if (exam.scope === 'GLOBAL' && userBranchId) {
+        if (!exam.course) {
+          const branchScope = await buildBranchConductedCoursesWhere(prisma, userBranchId);
+          if (branchScope.isRestricted) {
+            return res.status(403).json({
+              success: false,
+              message: 'Access denied. This examination is not offered by your branch.',
+              code: 'CROSS_BRANCH_DENIED',
+            });
+          }
+        } else {
+          const allowedCheck = await isCourseAllowedForBranch(prisma, userBranchId, exam.course);
+          if (!allowedCheck.allowed) {
+            return res.status(403).json({
+              success: false,
+              message: allowedCheck.reason || 'Access denied. This examination is not offered by your branch.',
+              code: 'CROSS_BRANCH_DENIED',
+            });
+          }
+        }
+      }
     }
 
     // If student, verify exam is live/published, student is eligible, check attempts, and strip question stems & other students' assignments
@@ -407,22 +459,43 @@ async function createExam(req, res, next) {
     }
 
     const isExamController = req.user.role === 'EXAM_CONTROLLER';
-    const isSuperAdmin = req.user.role === 'SUPER_ADMIN';
+    const isGlobalAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
     const isBranchAdmin = req.user.role === 'BRANCH_ADMIN';
-    const userBranchId = req.user.branchId || (req.user.adminProfile?.branchId);
+    const userBranchId = resolveActorBranchId(req.user);
 
     let scope = 'GLOBAL';
     let branchId = null;
 
-    if (isBranchAdmin) {
+    if (!isGlobalAdmin) {
+      if (!userBranchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. Branch assignment is required to create an examination.',
+          code: 'NO_BRANCH_ASSIGNMENT',
+        });
+      }
       scope = 'BRANCH';
       branchId = userBranchId;
-    } else if (isSuperAdmin) {
+    } else {
       scope = req.body.scope === 'BRANCH' ? 'BRANCH' : 'GLOBAL';
       branchId = scope === 'BRANCH' ? (req.body.branchId ? parseInt(req.body.branchId, 10) : null) : null;
-    } else if (userBranchId) {
-      scope = 'BRANCH';
-      branchId = userBranchId;
+    }
+
+    if (courseId && !isNaN(parseInt(courseId, 10))) {
+      const targetCourse = await prisma.course.findUnique({ where: { id: parseInt(courseId, 10) } });
+      if (!targetCourse) {
+        return res.status(404).json({ success: false, message: 'Selected course not found.', code: 'COURSE_NOT_FOUND' });
+      }
+      if (!isGlobalAdmin && userBranchId) {
+        const allowedCheck = await isCourseAllowedForBranch(prisma, userBranchId, targetCourse);
+        if (!allowedCheck.allowed) {
+          return res.status(403).json({
+            success: false,
+            message: allowedCheck.reason || 'Access denied. You can only create exams for courses offered by your branch.',
+            code: 'CROSS_BRANCH_DENIED',
+          });
+        }
+      }
     }
 
     const newExam = await prisma.$transaction(async (tx) => {
@@ -588,6 +661,8 @@ async function createExam(req, res, next) {
       req,
     });
 
+    await invalidateNamespace('branches').catch(() => {});
+
     return res.status(201).json({
       success: true,
       message: isExamController
@@ -673,13 +748,36 @@ async function updateExam(req, res, next) {
       }
     }
 
-    const isSuperAdmin = req.user.role === 'SUPER_ADMIN';
-    const userBranchId = req.user.branchId || (req.user.adminProfile?.branchId);
-    if (!isSuperAdmin && userBranchId && existingExam.scope === 'BRANCH' && existingExam.branchId && existingExam.branchId !== userBranchId) {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied. You cannot edit examinations belonging to another branch.',
-      });
+    const isGlobalAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    const userBranchId = resolveActorBranchId(req.user);
+    if (!isGlobalAdmin) {
+      if (existingExam.branchId && existingExam.branchId !== userBranchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. You cannot edit examinations belonging to another branch.',
+          code: 'CROSS_BRANCH_DENIED',
+        });
+      }
+      if (existingExam.scope === 'GLOBAL') {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. Branch users cannot modify global examinations.',
+          code: 'CROSS_BRANCH_DENIED',
+        });
+      }
+      if (courseId !== undefined && courseId && !isNaN(parseInt(courseId, 10))) {
+        const targetCourse = await prisma.course.findUnique({ where: { id: parseInt(courseId, 10) } });
+        if (targetCourse && userBranchId) {
+          const allowedCheck = await isCourseAllowedForBranch(prisma, userBranchId, targetCourse);
+          if (!allowedCheck.allowed) {
+            return res.status(403).json({
+              success: false,
+              message: allowedCheck.reason || 'Selected course is not offered by your branch.',
+              code: 'CROSS_BRANCH_DENIED',
+            });
+          }
+        }
+      }
     }
 
     const updatedExam = await prisma.$transaction(async (tx) => {

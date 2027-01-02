@@ -218,11 +218,14 @@ export default function SuperAdminBranchesPage() {
   // Fetch eligible non-student users who can be assigned as Branch Admins
   const loadAdminCandidates = useCallback(async () => {
     try {
-      const res = await api.get('/users?limit=200&excludeRole=STUDENT');
+      const res = await api.get('/users?limit=500&excludeRole=STUDENT', {}, { bypassCache: true });
       if (res?.success) {
         const rawUsers = Array.isArray(res.data) ? res.data : (res.data?.users || res.data?.items || []);
         const eligible = rawUsers.filter(
-          (u) => u && u.role !== 'STUDENT' && u.role !== 'SUPER_ADMIN' && !u.studentProfile
+          (u) =>
+            u &&
+            ['BRANCH_ADMIN', 'ADMIN', 'TEACHER', 'EXAM_CONTROLLER', 'BRANCH_STAFF'].includes(u.role) &&
+            !u.studentProfile
         );
         setAdminCandidates(eligible);
       }
@@ -401,7 +404,9 @@ export default function SuperAdminBranchesPage() {
 
   const openAssignModal = (branch) => {
     setSelectedBranch(branch);
-    setAssignUserId(branch.adminUser?.id || '');
+    const currentId = branch.adminUser?.id ? String(branch.adminUser.id) : '';
+    const hasMatch = currentId && adminCandidates.some((u) => String(u.id) === currentId);
+    setAssignUserId(hasMatch ? currentId : '');
     setAssignMode('EXISTING');
     setNewAssignAdmin({ fullName: '', email: '', password: '', mobile: '' });
     setFormError('');
@@ -465,14 +470,23 @@ export default function SuperAdminBranchesPage() {
     e.preventDefault();
     if (!selectedBranch) return;
     setFormError('');
+
+    let targetUserId = assignUserId ? parseInt(assignUserId, 10) : undefined;
+
+    if (assignMode === 'EXISTING') {
+      const matchedCandidate = adminCandidates.find((u) => String(u.id) === String(assignUserId));
+      if (!assignUserId || !targetUserId || !matchedCandidate) {
+        setFormError('Please select a valid eligible non-student user from the predefined sections.');
+        return;
+      }
+    }
+
     setFormLoading(true);
 
     try {
-      let targetUserId = assignUserId ? parseInt(assignUserId, 10) : undefined;
-
       if (assignMode === 'NEW') {
-        if (!newAssignAdmin.fullName.trim() || !newAssignAdmin.email.trim() || !newAssignAdmin.password.trim()) {
-          setFormError('Full name, email address, and password (min 6 chars) are required to create a Branch Administrator.');
+        if (!newAssignAdmin.fullName.trim() || !newAssignAdmin.email.trim() || newAssignAdmin.password.length < 6) {
+          setFormError('Full name, valid email address, and password (min 6 chars) are required to create a Branch Administrator.');
           setFormLoading(false);
           return;
         }
@@ -2349,20 +2363,52 @@ export default function SuperAdminBranchesPage() {
               </p>
 
               <div>
-                <label className="block font-semibold text-gray-700 mb-1.5">Select Eligible User (Students Excluded) *</label>
+                <label htmlFor="assign-eligible-user-select" className="block font-semibold text-gray-700 mb-1.5">
+                  Select Eligible User (Students Excluded) *
+                </label>
                 <select
+                  id="assign-eligible-user-select"
+                  name="assignUserId"
                   required
                   value={assignUserId}
-                  onChange={(e) => setAssignUserId(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    if (!nextVal || !adminCandidates.some((u) => String(u.id) === String(nextVal))) {
+                      return;
+                    }
+                    setFormError('');
+                    setAssignUserId(nextVal);
+                  }}
                   className="w-full px-3 py-2.5 border rounded-lg focus:ring-1 focus:ring-emerald-500 bg-white"
                 >
-                  <option value="">-- Choose Non-Student User --</option>
-                  {adminCandidates.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name} ({u.email}) - {u.role}
-                    </option>
-                  ))}
+                  <option value="" disabled>
+                    -- Choose Non-Student User --
+                  </option>
+                  {[
+                    { role: 'BRANCH_ADMIN', label: 'Branch Administrators' },
+                    { role: 'ADMIN', label: 'Administrators' },
+                    { role: 'TEACHER', label: 'Faculty / Teachers' },
+                    { role: 'EXAM_CONTROLLER', label: 'Exam Controllers' },
+                    { role: 'BRANCH_STAFF', label: 'Branch Staff' },
+                  ].map((group) => {
+                    const groupUsers = adminCandidates.filter((u) => u.role === group.role);
+                    if (groupUsers.length === 0) return null;
+                    return (
+                      <optgroup key={group.role} label={group.label}>
+                        {groupUsers.map((u) => (
+                          <option key={u.id} value={String(u.id)}>
+                            {u.name} ({u.email}) — {u.role}
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
                 </select>
+                {adminCandidates.length === 0 && (
+                  <p className="text-[11px] text-amber-700 mt-1">
+                    No eligible non-student staff accounts found yet. Use &ldquo;Create &amp; Assign New Admin&rdquo; above to create one.
+                  </p>
+                )}
               </div>
             </>
           ) : (
@@ -2373,20 +2419,26 @@ export default function SuperAdminBranchesPage() {
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Full Name *</label>
+                  <label htmlFor="assign-new-full-name" className="block font-semibold text-gray-700 mb-1">Full Name *</label>
                   <input
+                    id="assign-new-full-name"
+                    name="new_assign_full_name"
                     type="text"
                     required
+                    autoComplete="off"
                     placeholder="e.g. Subhashish Roy"
                     value={newAssignAdmin.fullName}
-                    onChange={(e) => setNewAssignAdmin({ ...newAssignAdmin, fullName: e.target.value })}
+                    onChange={(e) => { setFormError(''); setNewAssignAdmin({ ...newAssignAdmin, fullName: e.target.value }); }}
                     className="w-full px-3 py-2 border rounded-lg focus:ring-1 focus:ring-purple-500"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Mobile Number</label>
+                  <label htmlFor="assign-new-mobile" className="block font-semibold text-gray-700 mb-1">Mobile Number</label>
                   <input
-                    type="text"
+                    id="assign-new-mobile"
+                    name="new_assign_mobile"
+                    type="tel"
+                    autoComplete="off"
                     placeholder="e.g. 9876543210"
                     value={newAssignAdmin.mobile}
                     onChange={(e) => setNewAssignAdmin({ ...newAssignAdmin, mobile: e.target.value })}
@@ -2396,25 +2448,31 @@ export default function SuperAdminBranchesPage() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Email Address *</label>
+                  <label htmlFor="assign-new-email" className="block font-semibold text-gray-700 mb-1">Email Address *</label>
                   <input
+                    id="assign-new-email"
+                    name="new_assign_email"
                     type="email"
                     required
+                    autoComplete="off"
                     placeholder="admin@learnstudycenter.com"
                     value={newAssignAdmin.email}
-                    onChange={(e) => setNewAssignAdmin({ ...newAssignAdmin, email: e.target.value })}
+                    onChange={(e) => { setFormError(''); setNewAssignAdmin({ ...newAssignAdmin, email: e.target.value }); }}
                     className="w-full px-3 py-2 border rounded-lg focus:ring-1 focus:ring-purple-500"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Password (min 6 chars) *</label>
+                  <label htmlFor="assign-new-password" className="block font-semibold text-gray-700 mb-1">Password (min 6 chars) *</label>
                   <input
+                    id="assign-new-password"
+                    name="new_assign_password"
                     type="password"
                     required
                     minLength={6}
+                    autoComplete="new-password"
                     placeholder="••••••••"
                     value={newAssignAdmin.password}
-                    onChange={(e) => setNewAssignAdmin({ ...newAssignAdmin, password: e.target.value })}
+                    onChange={(e) => { setFormError(''); setNewAssignAdmin({ ...newAssignAdmin, password: e.target.value }); }}
                     className="w-full px-3 py-2 border rounded-lg focus:ring-1 focus:ring-purple-500"
                   />
                 </div>
@@ -2432,10 +2490,7 @@ export default function SuperAdminBranchesPage() {
             </Button>
             <Button
               type="submit"
-              disabled={
-                formLoading ||
-                (assignMode === 'EXISTING' ? !assignUserId : (!newAssignAdmin.fullName || !newAssignAdmin.email || !newAssignAdmin.password))
-              }
+              disabled={formLoading}
             >
               {formLoading ? 'Assigning...' : assignMode === 'NEW' ? 'Create & Assign Admin' : 'Confirm Assignment'}
             </Button>

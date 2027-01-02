@@ -368,29 +368,33 @@ enum MaterialType {
 }
 
 model CourseMaterial {
-  id             Int          @id @default(autoincrement())
+  id             Int           @id @default(autoincrement())
   courseId       Int
-  course         Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  classLevel     String?      // e.g. Class 5, Class 10
-  topic          String?      // e.g. History, Physics
+  course         Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  branchId       Int?
+  branch         Branch?       @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  scope          ResourceScope @default(GLOBAL)
+  classLevel     String?       // e.g. Class 5, Class 10
+  topic          String?       // e.g. History, Physics
   subjectId      Int?
-  subject        Subject?     @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  subject        Subject?      @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   chapterId      Int?
-  chapter        Chapter?     @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  chapter        Chapter?      @relation(fields: [chapterId], references: [id], onDelete: SetNull)
   title          String
-  description    String?      @db.Text
-  type           MaterialType @default(PDF)
+  description    String?       @db.Text
+  type           MaterialType  @default(PDF)
   filePath       String?
-  fileSize       Int?         // In bytes
+  fileSize       Int?          // In bytes
   mimeType       String?
-  isDownloadable Boolean      @default(true)
-  status         EntityStatus @default(ACTIVE)
+  isDownloadable Boolean       @default(true)
+  status         EntityStatus  @default(ACTIVE)
   uploadedBy     Int?
   publishedAt    DateTime?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   @@index([status, classLevel])
+  @@index([scope, branchId, status])
   @@index([createdAt])
   @@map("course_materials")
 }
@@ -1363,6 +1367,7 @@ model Branch {
   staffProfiles      StaffProfile[]
   teacherAssignments TeacherBranchAssignment[]
   courses            Course[]
+  materials          CourseMaterial[]
   exams              Exam[]
   omrTemplates       OMRTemplate[]
   payments           Payment[]

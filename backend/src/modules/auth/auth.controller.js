@@ -543,9 +543,9 @@ async function register(req, res, next) {
 
     let responseMessage = '';
     if (isFullAdmission) {
-      responseMessage = 'Student registration and fee payment (with 10% instant discount) submitted successfully. Your Temporary Subscription ID is pending administrative verification.';
+      responseMessage = 'Student registration and fee payment (with 10% instant discount) submitted successfully and is pending administrative verification.';
     } else if (isExamOnly) {
-      responseMessage = 'Student registration and online exam subscription fee payment submitted successfully. Your Temporary Subscription ID is pending administrative verification.';
+      responseMessage = 'Student registration and online exam subscription fee payment submitted successfully and is pending administrative verification.';
     } else {
       responseMessage = 'Student registration submitted successfully for course curriculum materials. Your profile is pending administrative verification.';
     }

@@ -27,6 +27,7 @@ router.post('/:id/activate', authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN'])
 router.patch('/:id/branch', authorize(['SUPER_ADMIN', 'ADMIN']), studentController.assignStudentBranch);
 router.put('/:id', authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'STUDENT']), studentDocFields, studentController.updateStudent);
 router.post('/:id/assign-access', authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN']), studentController.assignCourseOrSubscription);
+router.post('/:id/enrollments/:courseId/cancel', authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN']), studentController.cancelStudentEnrollment);
 router.delete('/by-aadhaar/:aadhaarNo', authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN']), studentController.deleteStudent);
 router.delete('/:id', authorize(['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN']), studentController.deleteStudent);
 

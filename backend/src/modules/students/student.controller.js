@@ -1350,6 +1350,59 @@ async function assignCourseOrSubscription(req, res, next) {
     const isCourseFree = courseBillingType !== 'PAY';
     const isPlanFree = planBillingType !== 'PAY';
 
+    // Strict Duplicate Course & Subscription Guard
+    // Branch Admin, Admin, or Super Admin cannot assign a duplicate active course or ongoing subscription
+    // unless the previous enrollment / subscription has been cancelled first.
+    if (courseObj) {
+      const existingActiveEnrollment = await prisma.studentEnrollment.findFirst({
+        where: {
+          studentId: student.id,
+          courseId: courseObj.id,
+          status: 'ACTIVE',
+        },
+      });
+      const existingAnyEnrollmentRow = existingActiveEnrollment
+        ? existingActiveEnrollment
+        : await prisma.studentEnrollment.findUnique({
+            where: {
+              studentId_courseId: { studentId: student.id, courseId: courseObj.id },
+            },
+          });
+      const hasPrimaryOnlyCourse =
+        student.courseId === courseObj.id &&
+        (!existingAnyEnrollmentRow || existingAnyEnrollmentRow.status === 'ACTIVE');
+
+      if (existingActiveEnrollment || hasPrimaryOnlyCourse) {
+        return res.status(409).json({
+          success: false,
+          message: `Cannot assign duplicate course '${courseObj.name}'. This student is already actively enrolled — the student must cancel the existing enrollment first.`,
+          code: 'DUPLICATE_COURSE_ASSIGNMENT',
+        });
+      }
+    }
+
+    if (planObj) {
+      await syncStudentSubscriptions(prisma, student.id);
+      const nowSub = new Date();
+      const duplicateOngoingSub = await prisma.subscription.findFirst({
+        where: {
+          studentId: student.id,
+          planId: planObj.id,
+          OR: [
+            { status: 'PENDING' },
+            { status: { in: ['ACTIVE', 'QUEUED'] }, endDate: { gt: nowSub } },
+          ],
+        },
+      });
+      if (duplicateOngoingSub) {
+        return res.status(409).json({
+          success: false,
+          message: `Cannot assign duplicate subscription plan '${planObj.name}'. This student already has a ${duplicateOngoingSub.status} subscription for this plan — the student must cancel it first.`,
+          code: 'DUPLICATE_SUBSCRIPTION_ASSIGNMENT',
+        });
+      }
+    }
+
     await ensureCouponSchema();
 
     let validatedCouponInfo = null;
@@ -1549,12 +1602,87 @@ async function assignCourseOrSubscription(req, res, next) {
   }
 }
 
+/**
+ * Cancel an active course enrollment for a student (Admin / Branch Admin)
+ */
+async function cancelStudentEnrollment(req, res, next) {
+  try {
+    const studentProfileId = parseInt(req.params.id, 10);
+    const courseId = parseInt(req.params.courseId, 10);
+    if (!studentProfileId || isNaN(studentProfileId) || !courseId || isNaN(courseId)) {
+      return res.status(400).json({ success: false, message: 'Valid student ID and course ID are required.' });
+    }
+
+    const student = await prisma.studentProfile.findUnique({
+      where: { id: studentProfileId },
+      include: { enrollments: { where: { status: 'ACTIVE' } } },
+    });
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student not found.' });
+    }
+
+    const isSuperOrGlobalAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    if (!isSuperOrGlobalAdmin) {
+      const userBranchId = req.user.branchId || req.user.adminProfile?.branchId;
+      if (!userBranchId || student.branchId !== userBranchId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. You can only manage students in your own branch.',
+          code: 'CROSS_BRANCH_DENIED',
+        });
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.studentEnrollment.upsert({
+        where: { studentId_courseId: { studentId: student.id, courseId } },
+        update: { status: 'INACTIVE' },
+        create: { studentId: student.id, courseId, status: 'INACTIVE' },
+      });
+
+      if (student.courseId === courseId) {
+        const nextActive = await tx.studentEnrollment.findFirst({
+          where: { studentId: student.id, status: 'ACTIVE', courseId: { not: courseId } },
+          orderBy: { enrolledAt: 'desc' },
+        });
+        await tx.studentProfile.update({
+          where: { id: student.id },
+          data: {
+            courseId: nextActive ? nextActive.courseId : null,
+            batchId: nextActive ? nextActive.batchId : null,
+          },
+        });
+      }
+    });
+
+    await recordAudit({
+      actorId: req.user.id,
+      actorName: req.user.name || req.user.email,
+      actorRole: req.user.role,
+      action: 'STUDENT_ENROLLMENT_CANCELLED',
+      entityType: 'STUDENT',
+      entityId: student.studentId,
+      branchId: student.branchId,
+      afterState: { studentId: student.id, courseId, status: 'INACTIVE' },
+      req,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Course enrollment cancelled successfully.',
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   getAllStudents,
   getPendingStudents,
   getStudentById,
   updateStudent,
   assignCourseOrSubscription,
+  cancelStudentEnrollment,
   approveStudent,
   rejectStudent,
   suspendStudent,

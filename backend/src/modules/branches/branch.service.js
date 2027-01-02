@@ -792,7 +792,14 @@ async function getBranchById(id, user = null) {
     prisma.exam.findMany({
       where: {
         status: { not: 'ARCHIVED' },
-        OR: [{ branchId: branch.id }, { scope: 'GLOBAL' }],
+        OR: [
+          { branchId: branch.id },
+          ...(branchCourseScope.isRestricted
+            ? (branchCourseScope.assignedGlobalCourseIds.length > 0
+                ? [{ scope: 'GLOBAL', courseId: { in: branchCourseScope.assignedGlobalCourseIds } }]
+                : [])
+            : [{ scope: 'GLOBAL' }]),
+        ],
       },
       include: {
         _count: { select: { attempts: true, results: true, examQuestions: true } },
@@ -1405,7 +1412,8 @@ async function getBranchDashboardMetrics(branchId, user = null) {
     teacherAssignRows,
     controllerUserRows,
     controllerAssignRows,
-    totalStaff,
+    staffUserRows,
+    staffProfileRows,
     totalCourses,
     activeExams,
     upcomingExams,
@@ -1436,7 +1444,8 @@ async function getBranchDashboardMetrics(branchId, user = null) {
       where: { exam: { branchId: bId } },
       select: { controllerId: true },
     }),
-    prisma.user.count({ where: { branchId: bId, role: 'BRANCH_STAFF' } }),
+    prisma.user.findMany({ where: { branchId: bId, role: 'BRANCH_STAFF' }, select: { id: true } }),
+    prisma.staffProfile.findMany({ where: { branchId: bId }, select: { id: true, userId: true } }),
     prisma.course.count({
       where: {
         status: { not: 'ARCHIVED' },
@@ -1497,6 +1506,7 @@ async function getBranchDashboardMetrics(branchId, user = null) {
     prisma.subscription.count({
       where: {
         status: 'ACTIVE',
+        endDate: { gte: now },
         OR: [{ branchId: bId }, { student: { branchId: bId } }],
       },
     }),
@@ -1582,6 +1592,11 @@ async function getBranchDashboardMetrics(branchId, user = null) {
   controllerAssignRows.forEach((ca) => { if (ca.controllerId) controllerIdSet.add(ca.controllerId); });
   const totalControllers = controllerIdSet.size;
 
+  const staffIdSet = new Set();
+  staffUserRows.forEach((u) => staffIdSet.add(`u:${u.id}`));
+  staffProfileRows.forEach((sp) => staffIdSet.add(sp.userId ? `u:${sp.userId}` : `sp:${sp.id}`));
+  const totalStaff = staffIdSet.size;
+
   // Compute performance summary
   let passCount = 0;
   let totalPct = 0;
@@ -1663,6 +1678,7 @@ async function getBranchDashboardMetrics(branchId, user = null) {
     },
     recentPosts,
     notifications,
+    liveUpdatedAt: new Date().toISOString(),
   };
 }
 

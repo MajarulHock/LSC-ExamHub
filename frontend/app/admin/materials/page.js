@@ -128,11 +128,11 @@ export default function AdminMaterialsPage() {
   const loadData = async () => {
     try {
       const [matRes, courseRes, reqRes, curClsRes, curSubRes] = await Promise.all([
-        api.get('/materials'),
-        api.get('/courses').catch(() => ({ data: [] })),
-        api.get('/deletion-requests?contentType=MATERIAL').catch(() => ({ data: [] })),
-        api.get('/curriculum/classes').catch(() => ({ data: [] })),
-        api.get('/curriculum/subjects').catch(() => ({ data: [] })),
+        api.get('/materials', {}, { bypassCache: true }),
+        api.get('/courses', {}, { bypassCache: true }).catch(() => ({ data: [] })),
+        api.get('/deletion-requests?contentType=MATERIAL', {}, { bypassCache: true }).catch(() => ({ data: [] })),
+        api.get('/curriculum/classes', {}, { bypassCache: true }).catch(() => ({ data: [] })),
+        api.get('/curriculum/subjects', {}, { bypassCache: true }).catch(() => ({ data: [] })),
       ]);
       if (matRes.success && matRes.data) setMaterials(matRes.data);
       if (courseRes.success && courseRes.data) {
@@ -974,12 +974,14 @@ export default function AdminMaterialsPage() {
 
             <Select
               label="Select Academic Course"
+              required
+              placeholder="Select a course..."
               value={form.courseId}
               onChange={(e) => setForm({ ...form, courseId: e.target.value })}
-              options={[
-                { value: '', label: 'Universal / All Courses' },
-                ...courses.map(c => ({ value: String(c.id), label: `${c.name} (${c.code})` })),
-              ]}
+              options={courses.map((c) => ({
+                value: String(c.id),
+                label: `${c.name} (${c.code})${c.branch?.name ? ` — ${c.branch.name}` : c.scope === 'GLOBAL' ? ' — Global' : ''}`,
+              }))}
             />
 
             <Input
@@ -1035,7 +1037,7 @@ export default function AdminMaterialsPage() {
                   </label>
                   <input
                     type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,.webp"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
                     onChange={handleMaterialFileChange}
                     className="block w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-gray-300 rounded-lg p-1.5 bg-white"
                   />

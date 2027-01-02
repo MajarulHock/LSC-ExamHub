@@ -155,7 +155,7 @@ export default function BranchAdminDashboardPage() {
     };
     const refreshOnAuth = () => loadDashboard({ silent: false });
 
-    const interval = setInterval(refreshSilent, 15000);
+    const interval = setInterval(refreshSilent, 10000);
     window.addEventListener('lsc:auth-changed', refreshOnAuth);
     window.addEventListener('focus', refreshSilent);
     document.addEventListener('visibilitychange', refreshSilent);
@@ -463,14 +463,24 @@ export default function BranchAdminDashboardPage() {
           </div>
 
           <div className="flex items-center gap-2 self-start md:self-auto flex-wrap">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-800/70 border border-emerald-600/50 text-[11px] font-semibold text-emerald-100">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              Live Data
+            </span>
             <Button variant="darkOutline" size="sm" onClick={() => setBulkCenterOpen(true)}>
               <UploadCloud className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />
               Bulk Upload Center
             </Button>
-            <Button variant="darkOutline" size="sm" onClick={loadDashboard}>
+            <Button variant="darkOutline" size="sm" onClick={() => loadDashboard({ silent: false })}>
               <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
               Refresh
             </Button>
+            <Link href="/admin/users">
+              <Button variant="darkOutline" size="sm">
+                <Users className="w-3.5 h-3.5 mr-1.5" />
+                Manage Users &amp; Roles
+              </Button>
+            </Link>
             <Link href="/admin/branch-settings">
               <Button size="sm" className="bg-emerald-600 hover:bg-emerald-500 text-white">
                 <Settings className="w-3.5 h-3.5 mr-1.5" />
@@ -1171,6 +1181,113 @@ export default function BranchAdminDashboardPage() {
           </div>
         </Card>
       </div>
+
+      {/* LIVE BRANCH PERSONNEL & ROLE RECORDS */}
+      {(() => {
+        const personnelRecords = [
+          ...(Array.isArray(data?.teachers)
+            ? data.teachers.map((t) => ({
+                key: `t-${t.id}`,
+                name: t.name || t.fullName || t.email,
+                email: t.email || t.user?.email || '',
+                role: 'TEACHER',
+                subtitle: t.role || t.designation || 'Faculty',
+                href: '/admin/users?role=TEACHER',
+              }))
+            : []),
+          ...(Array.isArray(data?.examControllers)
+            ? data.examControllers.map((c) => ({
+                key: `ec-${c.id}`,
+                name: c.name || c.adminProfile?.fullName || c.email,
+                email: c.email || '',
+                role: 'EXAM_CONTROLLER',
+                subtitle: c.roleTitle || 'Exam Controller',
+                href: '/admin/users?role=EXAM_CONTROLLER',
+              }))
+            : []),
+          ...(Array.isArray(data?.staff)
+            ? data.staff.map((st) => ({
+                key: `st-${st.id}`,
+                name: st.name || st.fullName || st.email,
+                email: st.email || st.user?.email || '',
+                role: 'BRANCH_STAFF',
+                subtitle: st.designation || 'Branch Staff',
+                href: '/admin/users?role=BRANCH_STAFF',
+              }))
+            : []),
+        ];
+
+        return (
+          <Card className="bg-white border-gray-200 shadow-xs overflow-hidden">
+            <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center flex-shrink-0">
+                  <UserCog className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
+                      Branch Personnel &amp; Added Roles
+                    </h3>
+                    <Badge variant="info" size="sm">{personnelRecords.length} Records</Badge>
+                  </div>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    Live directory of Teachers, Exam Controllers, and Branch Staff assigned to {branch?.name || 'your branch'}.
+                  </p>
+                </div>
+              </div>
+              <Link href="/admin/users">
+                <Button size="xs" className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1">
+                  <Plus className="w-3.5 h-3.5" />
+                  Add / Manage Roles
+                </Button>
+              </Link>
+            </div>
+
+            {personnelRecords.length === 0 ? (
+              <div className="p-6 text-center text-xs text-gray-500">
+                No Teachers, Exam Controllers, or Branch Staff added yet. Use{' '}
+                <Link href="/admin/users" className="text-emerald-700 font-bold underline">Manage Users &amp; Roles</Link>{' '}
+                to create branch personnel.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-gray-50 text-gray-500 font-bold uppercase text-[10px]">
+                    <tr>
+                      <th className="py-2.5 px-4">Name &amp; Email</th>
+                      <th className="py-2.5 px-4">Role</th>
+                      <th className="py-2.5 px-4">Designation / Title</th>
+                      <th className="py-2.5 px-4 text-right">Directory</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {personnelRecords.map((p) => (
+                      <tr key={p.key} className="hover:bg-gray-50/80 transition-colors">
+                        <td className="py-2.5 px-4">
+                          <span className="font-bold text-gray-900 block">{p.name}</span>
+                          <span className="text-[11px] text-gray-500 block">{p.email}</span>
+                        </td>
+                        <td className="py-2.5 px-4 whitespace-nowrap">
+                          <Badge variant={p.role === 'TEACHER' ? 'info' : p.role === 'EXAM_CONTROLLER' ? 'purple' : 'secondary'} size="sm">
+                            {p.role.replace('_', ' ')}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 px-4 text-gray-700">{p.subtitle}</td>
+                        <td className="py-2.5 px-4 text-right">
+                          <Link href={p.href} className="text-emerald-700 font-bold hover:underline inline-flex items-center gap-1">
+                            View <ArrowRight className="w-3 h-3" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        );
+      })()}
 
       {/* RECENT POSTS & NOTICES SECTION */}
       <Card className="bg-white border-gray-200 shadow-xs overflow-hidden">

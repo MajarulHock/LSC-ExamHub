@@ -144,7 +144,7 @@ function AdmissionDetailsSlip({ data, onReset, isTrackedView = false }) {
       </div>
 
       {/* Primary Identifiers Highlight Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Official Student ID */}
         <div className="p-3.5 bg-emerald-50/80 rounded-xl border border-emerald-200">
           <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">
@@ -163,30 +163,7 @@ function AdmissionDetailsSlip({ data, onReset, isTrackedView = false }) {
               {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
           </div>
-          <span className="text-[10px] text-emerald-700 block mt-0.5">Use for portal sign in</span>
-        </div>
-
-        {/* Temporary Subscription / Registration ID */}
-        <div className="p-3.5 bg-amber-50/80 rounded-xl border border-amber-200">
-          <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block">
-            Temporary Registration ID
-          </span>
-          <div className="flex items-center justify-between gap-2 mt-0.5">
-            <span className="text-sm sm:text-base font-mono font-extrabold text-amber-950 truncate">
-              {data.tempSubscriptionId || 'N/A (Course Only)'}
-            </span>
-            {data.tempSubscriptionId && (
-              <button
-                type="button"
-                onClick={() => copyText(data.tempSubscriptionId, 'sub')}
-                className="p-1 rounded bg-white border border-amber-200 text-amber-700 hover:bg-amber-100 transition print:hidden"
-                title="Copy Temporary Registration ID"
-              >
-                {copiedSub ? <Check className="w-3.5 h-3.5 text-amber-600" /> : <Copy className="w-3.5 h-3.5" />}
-              </button>
-            )}
-          </div>
-          <span className="text-[10px] text-amber-800 block mt-0.5">For fee & exam verification</span>
+          <span className="text-[10px] text-emerald-700 block mt-0.5">Use for portal sign in &amp; tracking</span>
         </div>
 
         {/* Registration Date & Ref */}
@@ -415,7 +392,7 @@ function AdmissionDetailsSlip({ data, onReset, isTrackedView = false }) {
           <span>Admission Acknowledgment & Tracking Information:</span>
         </p>
         <p className="text-[11px] text-gray-600">
-          Your admission details have been saved under Official Student ID <strong>{data.studentId}</strong> and Temporary Registration ID <strong>{data.tempSubscriptionId || 'N/A'}</strong>. You can track your admission status at any time by entering either your 12-digit Aadhaar Card Number or Temporary Registration ID.
+          Your admission details have been saved under Official Student ID <strong>{data.studentId}</strong>. You can track your admission status at any time by entering either your 12-digit Aadhaar Card Number or Official Student ID.
         </p>
       </div>
 
@@ -464,6 +441,8 @@ export default function RegisterPage() {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const wizardCardRef = React.useRef(null);
   const [copiedStudentId, setCopiedStudentId] = useState(false);
   const [copiedTempSubId, setCopiedTempSubId] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
@@ -936,92 +915,182 @@ export default function RegisterPage() {
     setFormData((prev) => ({ ...prev, aadhaarNo: val }));
   };
 
-  // Section Validation & Step Navigation
-  const handleNext = () => {
-    setErrorMsg('');
+  const clearFieldError = (fieldKey) => {
+    setFieldErrors((prev) => {
+      if (!prev[fieldKey]) return prev;
+      const next = { ...prev };
+      delete next[fieldKey];
+      return next;
+    });
+  };
 
-    // Section 1 Validation: Personal Details
-    if (step === 1) {
-      if (!formData.fullName.trim()) {
-        setErrorMsg('Please enter your Full Name.');
-        return;
+  const focusAndHighlightField = (elementId) => {
+    if (typeof document === 'undefined' || !elementId) return;
+    setTimeout(() => {
+      const el = document.getElementById(elementId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.focus({ preventScroll: true });
       }
-      if (!formData.fatherName.trim()) {
-        setErrorMsg("Please enter your Father's Name.");
-        return;
+    }, 30);
+  };
+
+  const validateStepFields = (stepNum) => {
+    const errs = {};
+    let firstInvalidId = '';
+    let firstMessage = '';
+    const recordErr = (key, elId, msg) => {
+      if (!errs[key]) errs[key] = msg;
+      if (!firstInvalidId) {
+        firstInvalidId = elId;
+        firstMessage = msg;
       }
-      if (!formData.motherName.trim()) {
-        setErrorMsg("Please enter your Mother's Name.");
-        return;
-      }
-      if (!formData.address.trim()) {
-        setErrorMsg('Please enter your Residential Address.');
-        return;
-      }
-      if (!formData.email.trim() || !formData.email.includes('@')) {
-        setErrorMsg('Please enter a valid Email Address.');
-        return;
+    };
+
+    if (stepNum === 1) {
+      if (!formData.fullName.trim()) recordErr('fullName', 'reg-full-name', 'Please enter your Full Name.');
+      if (!formData.fatherName.trim()) recordErr('fatherName', 'reg-father-name', "Please enter your Father's Name.");
+      if (!formData.motherName.trim()) recordErr('motherName', 'reg-mother-name', "Please enter your Mother's Name.");
+      if (!formData.address.trim()) recordErr('address', 'reg-address', 'Please enter your Residential Address.');
+      if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+        recordErr('email', 'reg-email', 'Please enter a valid Email Address.');
       }
       const cleanMobile = formData.mobile.replace(/\D/g, '');
       if (cleanMobile.length !== 10) {
-        setErrorMsg('Mobile number must be exactly 10 digits.');
-        return;
+        recordErr('mobile', 'reg-mobile', 'Mobile number must be exactly 10 digits.');
       }
       const cleanAadhaar = formData.aadhaarNo.replace(/\D/g, '');
       if (cleanAadhaar.length !== 12) {
-        setErrorMsg('Aadhaar number must be exactly 12 digits.');
-        return;
+        recordErr('aadhaarNo', 'reg-aadhaar', 'Aadhaar number must be exactly 12 digits.');
       }
       if (!formData.password || formData.password.length < 6) {
-        setErrorMsg('Account Password must be at least 6 characters long.');
-        return;
+        recordErr('password', 'reg-password', 'Account Password must be at least 6 characters long.');
       }
-      if (formData.password !== formData.confirmPassword) {
-        setErrorMsg('Passwords do not match. Please verify your password confirmation.');
-        return;
+      if (formData.password !== formData.confirmPassword || !formData.confirmPassword) {
+        recordErr('confirmPassword', 'reg-confirm-password', 'Passwords do not match. Please verify your password confirmation.');
       }
       if (!formData.securityAnswer.trim()) {
-        setErrorMsg('Please provide an answer to the account recovery security question.');
-        return;
+        recordErr('securityAnswer', 'reg-sec-a', 'Please provide an answer to the account recovery security question.');
       }
       if (!documentFile) {
-        setErrorMsg('Please upload your Aadhaar Card document.');
-        return;
+        recordErr('documentFile', 'reg-doc-file', 'Please upload your Aadhaar Card document (JPG, PNG, WebP, or PDF).');
       }
     }
 
-    // Section 2 Validation: Course Selection
-    if (step === 2) {
-      if (!formData.branchId) {
-        setErrorMsg('Please select your preferred Center / Branch.');
-        return;
+    if (stepNum === 2) {
+      if (!formData.branchId) recordErr('branchId', 'reg-branch-select', 'Please select your preferred Center / Branch.');
+      if (!formData.classLevel) recordErr('classLevel', 'reg-class-select', 'Please select your Enrolled Class / Grade Level.');
+      if (!formData.courseId) recordErr('courseId', 'reg-course-select', 'Please select a Program / Course.');
+    }
+
+    if (stepNum === 3) {
+      if (feeCalculation.finalPayable > 0) {
+        if (!formData.transactionId || !formData.transactionId.trim()) {
+          recordErr('transactionId', 'reg-transaction-id', 'Please enter your Bank / UPI Transaction ID or UTR Reference Number.');
+        }
+        if (!proofFile) {
+          recordErr('paymentProof', 'reg-payment-proof', 'Please upload your payment receipt / screenshot image (JPG, PNG, or WebP).');
+        }
       }
-      if (!formData.classLevel) {
-        setErrorMsg('Please select your Enrolled Class / Grade Level.');
-        return;
-      }
-      if (!formData.courseId) {
-        setErrorMsg('Please select a Program / Course.');
-        return;
+      if (!formData.agreedToTerms) {
+        recordErr('agreedToTerms', 'terms', 'Please accept the admission confirmation statement to proceed.');
       }
     }
 
-    setStep((prev) => prev + 1);
+    return {
+      valid: Object.keys(errs).length === 0,
+      errors: errs,
+      firstMessage,
+      firstInvalidId,
+    };
+  };
+
+  // Section Validation & Step Navigation
+  const handleNext = () => {
+    setErrorMsg('');
+    const result = validateStepFields(step);
+    if (!result.valid) {
+      setFieldErrors((prev) => ({ ...prev, ...result.errors }));
+      setErrorMsg(result.firstMessage);
+      focusAndHighlightField(result.firstInvalidId);
+      return;
+    }
+
+    setFieldErrors({});
+    setStep((prev) => {
+      const nextStep = Math.min(3, prev + 1);
+      setTimeout(() => {
+        wizardCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 30);
+      return nextStep;
+    });
   };
 
   const handleBack = () => {
     setErrorMsg('');
-    setStep((prev) => prev - 1);
+    setFieldErrors({});
+    setStep((prev) => {
+      const prevStep = Math.max(1, prev - 1);
+      setTimeout(() => {
+        wizardCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 30);
+      return prevStep;
+    });
+  };
+
+  const isSupportedImageOnly = (file) => {
+    const name = (file.name || '').toLowerCase();
+    const mime = (file.type || '').toLowerCase();
+    return (
+      ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(mime) ||
+      /\.(jpg|jpeg|png|webp)$/i.test(name)
+    );
+  };
+
+  const isSupportedDocOrImage = (file) => {
+    if (isSupportedImageOnly(file)) return true;
+    const name = (file.name || '').toLowerCase();
+    const mime = (file.type || '').toLowerCase();
+    return mime === 'application/pdf' || /\.pdf$/i.test(name);
   };
 
   const handleSelectCompressedFile = async (e, kind) => {
-    const picked = e.target.files?.[0];
+    const inputEl = e.target;
+    const picked = inputEl.files?.[0];
     if (!picked) return;
     setErrorMsg('');
+    clearFieldError(kind);
 
-    if (kind === 'paymentProof' && !picked.type.startsWith('image/')) {
-      setErrorMsg('Please upload a payment receipt / screenshot image file (JPG, PNG, or WebP). It will be auto-compressed.');
-      e.target.value = '';
+    if (kind === 'documentFile' && !isSupportedDocOrImage(picked)) {
+      const msg = `Unsupported file "${picked.name}" was discarded. Aadhaar Card only accepts JPG, PNG, WebP images or PDF files.`;
+      inputEl.value = '';
+      setDocumentFile(null);
+      setDocumentMeta(null);
+      setFieldErrors((prev) => ({ ...prev, documentFile: msg }));
+      setErrorMsg(msg);
+      focusAndHighlightField('reg-doc-file');
+      return;
+    }
+
+    if (kind === 'profileImage' && !isSupportedImageOnly(picked)) {
+      const msg = `Unsupported file "${picked.name}" was discarded. Student Photograph only accepts JPG, PNG, or WebP images.`;
+      inputEl.value = '';
+      setProfileImageFile(null);
+      setProfileImageMeta(null);
+      setFieldErrors((prev) => ({ ...prev, profileImage: msg }));
+      setErrorMsg(msg);
+      focusAndHighlightField('reg-photo-file');
+      return;
+    }
+
+    if (kind === 'paymentProof' && !isSupportedImageOnly(picked)) {
+      const msg = `Unsupported file "${picked.name}" was discarded. Payment Receipt only accepts JPG, PNG, or WebP image files.`;
+      inputEl.value = '';
+      setProofFile(null);
+      setProofMeta(null);
+      setFieldErrors((prev) => ({ ...prev, paymentProof: msg }));
+      setErrorMsg(msg);
+      focusAndHighlightField('reg-payment-proof');
       return;
     }
 
@@ -1031,16 +1100,33 @@ export default function RegisterPage() {
       if (kind === 'documentFile') {
         setDocumentFile(result.file);
         setDocumentMeta(result);
+        clearFieldError('documentFile');
       } else if (kind === 'profileImage') {
         setProfileImageFile(result.file);
         setProfileImageMeta(result);
+        clearFieldError('profileImage');
       } else if (kind === 'paymentProof') {
         setProofFile(result.file);
         setProofMeta(result);
+        clearFieldError('paymentProof');
       }
     } catch (err) {
-      setErrorMsg(err.message || 'Unable to process selected file within 200 KB.');
-      e.target.value = '';
+      const msg = err.message || 'Unable to process selected file within 200 KB.';
+      inputEl.value = '';
+      if (kind === 'documentFile') {
+        setDocumentFile(null);
+        setDocumentMeta(null);
+        setFieldErrors((prev) => ({ ...prev, documentFile: msg }));
+      } else if (kind === 'profileImage') {
+        setProfileImageFile(null);
+        setProfileImageMeta(null);
+        setFieldErrors((prev) => ({ ...prev, profileImage: msg }));
+      } else if (kind === 'paymentProof') {
+        setProofFile(null);
+        setProofMeta(null);
+        setFieldErrors((prev) => ({ ...prev, paymentProof: msg }));
+      }
+      setErrorMsg(msg);
     } finally {
       setCompressingDoc(false);
     }
@@ -1051,31 +1137,29 @@ export default function RegisterPage() {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!formData.address || !formData.address.trim()) {
-      setErrorMsg('Please enter your Residential Address.');
+    const step1Check = validateStepFields(1);
+    if (!step1Check.valid) {
       setStep(1);
-      return;
-    }
-    if (!documentFile) {
-      setErrorMsg('Please upload your Aadhaar Card document.');
-      setStep(1);
+      setFieldErrors(step1Check.errors);
+      setErrorMsg(step1Check.firstMessage);
+      focusAndHighlightField(step1Check.firstInvalidId);
       return;
     }
 
-    // Section 3 Validation: Payment Details
-    if (feeCalculation.finalPayable > 0) {
-      if (!formData.transactionId || !formData.transactionId.trim()) {
-        setErrorMsg('Please enter your Bank / UPI Transaction ID or UTR Reference Number.');
-        return;
-      }
-      if (!proofFile) {
-        setErrorMsg('Please upload your payment receipt / screenshot image (auto-compressed ≤ 200 KB).');
-        return;
-      }
+    const step2Check = validateStepFields(2);
+    if (!step2Check.valid) {
+      setStep(2);
+      setFieldErrors(step2Check.errors);
+      setErrorMsg(step2Check.firstMessage);
+      focusAndHighlightField(step2Check.firstInvalidId);
+      return;
     }
 
-    if (!formData.agreedToTerms) {
-      setErrorMsg('Please accept the admission confirmation statement to proceed.');
+    const step3Check = validateStepFields(3);
+    if (!step3Check.valid) {
+      setFieldErrors(step3Check.errors);
+      setErrorMsg(step3Check.firstMessage);
+      focusAndHighlightField(step3Check.firstInvalidId);
       return;
     }
 
@@ -1122,7 +1206,7 @@ export default function RegisterPage() {
     if (e) e.preventDefault();
     const cleanId = trackIdentifier.trim();
     if (!cleanId) {
-      setTrackError('Please enter your 12-digit Aadhaar Card Number or Temporary Registration ID.');
+      setTrackError('Please enter your 12-digit Aadhaar Card Number or Official Student ID.');
       return;
     }
     setTrackLoading(true);
@@ -1217,6 +1301,7 @@ export default function RegisterPage() {
     setProfileImageFile(null);
     setProfileImageMeta(null);
     setErrorMsg('');
+    setFieldErrors({});
     setShowBankDetails(false);
     setRegisteredStudent(null);
     setStep(1);
@@ -1299,7 +1384,7 @@ export default function RegisterPage() {
                         Track Admission Application Status
                       </h3>
                       <p className="text-xs text-gray-500">
-                        Check your admission and fee verification status using your 12-digit Aadhaar Card Number OR Temporary Registration ID.
+                        Check your admission and fee verification status using your 12-digit Aadhaar Card Number OR Official Student ID.
                       </p>
                     </div>
                   </div>
@@ -1307,7 +1392,7 @@ export default function RegisterPage() {
                   <form onSubmit={handleTrackAdmission} className="space-y-4">
                     <div className="space-y-1.5">
                       <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-                        <span>Temporary Registration ID or 12-Digit Aadhaar Card Number</span>
+                        <span>Official Student ID or 12-Digit Aadhaar Card Number</span>
                         <span className="text-red-500">*</span>
                       </label>
                       <div className="flex flex-col sm:flex-row gap-3">
@@ -1319,7 +1404,7 @@ export default function RegisterPage() {
                             required
                             value={trackIdentifier}
                             onChange={(e) => setTrackIdentifier(e.target.value)}
-                            placeholder="e.g. 123456789012 or SUB-TEMP-2026-000001"
+                            placeholder="e.g. 123456789012 or LSC2027-000001"
                             className="w-full pl-9 pr-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent font-medium"
                           />
                         </div>
@@ -1333,7 +1418,7 @@ export default function RegisterPage() {
                         </Button>
                       </div>
                       <p className="text-[11px] text-gray-500">
-                        Enter your 12-digit Aadhaar card number or your temporary registration ID (e.g. SUB-TEMP-2026-000001) to look up your details.
+                        Enter your 12-digit Aadhaar card number or your Official Student ID (e.g. LSC2027-000001) to look up your details.
                       </p>
                     </div>
 
@@ -1368,6 +1453,7 @@ export default function RegisterPage() {
             />
           ) : activeTab === 'register' ? (
             /* Multi-Step 3-Section Stepper Wizard */
+            <div ref={wizardCardRef} className="scroll-mt-4">
             <Card key={formResetKey} className="border-gray-200 p-4 sm:p-8 bg-white shadow-subtle rounded-2xl overflow-hidden w-full min-w-0">
               {/* Stepper Navigation (Responsive Horizontal 3-Column Stepper) */}
               <div className="grid grid-cols-3 gap-1.5 sm:gap-4 mb-6 sm:mb-8 pb-4 sm:pb-5 border-b border-gray-100">
@@ -1375,20 +1461,30 @@ export default function RegisterPage() {
                   { num: 1, label: 'Section 1', shortTitle: 'Personal', title: 'Personal Details' },
                   { num: 2, label: 'Section 2', shortTitle: 'Program', title: 'Course Selection' },
                   { num: 3, label: 'Section 3', shortTitle: 'Payment', title: 'Payment Options' },
-                ].map((s) => (
+                ].map((s) => {
+                  const isNextTarget = s.num === step + 1;
+                  const isPrevTarget = s.num < step;
+                  return (
                   <button
                     key={s.num}
                     type="button"
-                    disabled={s.num >= step}
+                    disabled={s.num > step + 1 || s.num === step}
+                    aria-current={step === s.num ? 'step' : undefined}
                     onClick={() => {
-                      if (s.num < step) setStep(s.num);
+                      if (isPrevTarget) {
+                        setErrorMsg('');
+                        setFieldErrors({});
+                        setStep(s.num);
+                      } else if (isNextTarget) {
+                        handleNext();
+                      }
                     }}
                     className={`flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1.5 sm:gap-2.5 p-2 rounded-xl transition-all text-center sm:text-left min-w-0 ${
                       step === s.num
                         ? 'bg-emerald-50/70 sm:bg-transparent'
-                        : s.num < step
-                        ? 'cursor-pointer hover:bg-gray-50'
-                        : 'cursor-default'
+                        : isPrevTarget || isNextTarget
+                        ? 'cursor-pointer hover:bg-emerald-50/40'
+                        : 'cursor-default opacity-75'
                     }`}
                   >
                     <div
@@ -1422,7 +1518,8 @@ export default function RegisterPage() {
                       </span>
                     </div>
                   </button>
-                ))}
+                  );
+                })}
               </div>
 
               {preselectedCourseName && (
@@ -1447,7 +1544,7 @@ export default function RegisterPage() {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form onSubmit={handleSubmit} noValidate className="space-y-6">
                 {/* ======================================================== */}
                 {/* SECTION 1: PERSONAL DETAILS */}
                 {/* ======================================================== */}
@@ -1467,7 +1564,11 @@ export default function RegisterPage() {
                       required
                       placeholder="e.g. Rahul Das"
                       value={formData.fullName}
-                      onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                      error={fieldErrors.fullName}
+                      onChange={(e) => {
+                        clearFieldError('fullName');
+                        setFormData({ ...formData, fullName: e.target.value });
+                      }}
                     />
 
                     {/* Father's Name & Mother's Name */}
@@ -1478,7 +1579,11 @@ export default function RegisterPage() {
                         required
                         placeholder="e.g. Subhash Das"
                         value={formData.fatherName}
-                        onChange={(e) => setFormData({ ...formData, fatherName: e.target.value })}
+                        error={fieldErrors.fatherName}
+                        onChange={(e) => {
+                          clearFieldError('fatherName');
+                          setFormData({ ...formData, fatherName: e.target.value });
+                        }}
                       />
                       <Input
                         id="reg-mother-name"
@@ -1486,7 +1591,11 @@ export default function RegisterPage() {
                         required
                         placeholder="e.g. Anjali Das"
                         value={formData.motherName}
-                        onChange={(e) => setFormData({ ...formData, motherName: e.target.value })}
+                        error={fieldErrors.motherName}
+                        onChange={(e) => {
+                          clearFieldError('motherName');
+                          setFormData({ ...formData, motherName: e.target.value });
+                        }}
                       />
                     </div>
 
@@ -1519,7 +1628,11 @@ export default function RegisterPage() {
                       required
                       placeholder="House No., Street / Village, City, District, State, PIN"
                       value={formData.address}
-                      onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                      error={fieldErrors.address}
+                      onChange={(e) => {
+                        clearFieldError('address');
+                        setFormData({ ...formData, address: e.target.value });
+                      }}
                     />
 
                     {/* Email ID & Mobile Number (10 Digits) */}
@@ -1531,7 +1644,11 @@ export default function RegisterPage() {
                         required
                         placeholder="e.g. rahul@example.com"
                         value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        error={fieldErrors.email}
+                        onChange={(e) => {
+                          clearFieldError('email');
+                          setFormData({ ...formData, email: e.target.value });
+                        }}
                       />
 
                       <div className="space-y-1 min-w-0">
@@ -1543,7 +1660,11 @@ export default function RegisterPage() {
                           maxLength={10}
                           placeholder="e.g. 9876543210"
                           value={formData.mobile}
-                          onChange={handleMobileChange}
+                          error={fieldErrors.mobile}
+                          onChange={(e) => {
+                            clearFieldError('mobile');
+                            handleMobileChange(e);
+                          }}
                           helperText={`${formData.mobile.length}/10 digits${
                             formData.mobile.length === 10 ? ' ✓ Valid' : ' (numbers only)'
                           }`}
@@ -1561,7 +1682,11 @@ export default function RegisterPage() {
                         maxLength={12}
                         placeholder="e.g. 123456789012"
                         value={formData.aadhaarNo}
-                        onChange={handleAadhaarChange}
+                        error={fieldErrors.aadhaarNo}
+                        onChange={(e) => {
+                          clearFieldError('aadhaarNo');
+                          handleAadhaarChange(e);
+                        }}
                         helperText={`${formData.aadhaarNo.length}/12 digits${
                           formData.aadhaarNo.length === 12 ? ' ✓ Valid Aadhaar' : ' (numeric only)'
                         }`}
@@ -1583,7 +1708,11 @@ export default function RegisterPage() {
                           required
                           placeholder="Minimum 6 characters"
                           value={formData.password}
-                          onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                          error={fieldErrors.password}
+                          onChange={(e) => {
+                            clearFieldError('password');
+                            setFormData({ ...formData, password: e.target.value });
+                          }}
                         />
                         <Input
                           id="reg-confirm-password"
@@ -1592,7 +1721,11 @@ export default function RegisterPage() {
                           required
                           placeholder="Re-enter password"
                           value={formData.confirmPassword}
-                          onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                          error={fieldErrors.confirmPassword}
+                          onChange={(e) => {
+                            clearFieldError('confirmPassword');
+                            setFormData({ ...formData, confirmPassword: e.target.value });
+                          }}
                         />
                       </div>
 
@@ -1611,7 +1744,11 @@ export default function RegisterPage() {
                           required
                           placeholder="Your secret answer"
                           value={formData.securityAnswer}
-                          onChange={(e) => setFormData({ ...formData, securityAnswer: e.target.value })}
+                          error={fieldErrors.securityAnswer}
+                          onChange={(e) => {
+                            clearFieldError('securityAnswer');
+                            setFormData({ ...formData, securityAnswer: e.target.value });
+                          }}
                         />
                       </div>
 
@@ -1628,16 +1765,27 @@ export default function RegisterPage() {
                             <label htmlFor="reg-doc-file" className="block text-xs font-semibold text-gray-700 mb-1">
                               Aadhaar Card <span className="text-red-500">*</span>
                             </label>
-                            <div className="border border-gray-300 rounded-lg bg-white p-1.5 w-full max-w-full min-w-0 overflow-hidden shadow-2xs">
+                            <div
+                              className={`border rounded-lg p-1.5 w-full max-w-full min-w-0 overflow-hidden shadow-2xs transition-colors ${
+                                fieldErrors.documentFile ? 'border-red-400 bg-red-50/50 ring-1 ring-red-300' : 'border-gray-300 bg-white'
+                              }`}
+                            >
                               <input
                                 id="reg-doc-file"
                                 type="file"
                                 required
-                                accept="image/*,.pdf"
+                                aria-invalid={fieldErrors.documentFile ? 'true' : 'false'}
+                                accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
                                 onChange={(e) => handleSelectCompressedFile(e, 'documentFile')}
                                 className="block w-full max-w-full min-w-0 text-xs text-gray-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
                               />
                             </div>
+                            <p className="text-[10px] text-gray-500 mt-1">Supported: JPG, PNG, WebP, PDF</p>
+                            {fieldErrors.documentFile && (
+                              <p role="alert" className="text-[11px] text-red-600 font-semibold mt-1">
+                                {fieldErrors.documentFile}
+                              </p>
+                            )}
                             {documentMeta && (
                               <p className="text-[11px] text-emerald-800 font-semibold mt-1 break-words">
                                 ✓ {documentFile?.name} ({formatBytesCompact(documentMeta.finalSize)}
@@ -1649,15 +1797,26 @@ export default function RegisterPage() {
                             <label htmlFor="reg-photo-file" className="block text-xs font-semibold text-gray-700 mb-1">
                               Student Photograph (Optional)
                             </label>
-                            <div className="border border-gray-300 rounded-lg bg-white p-1.5 w-full max-w-full min-w-0 overflow-hidden shadow-2xs">
+                            <div
+                              className={`border rounded-lg p-1.5 w-full max-w-full min-w-0 overflow-hidden shadow-2xs transition-colors ${
+                                fieldErrors.profileImage ? 'border-red-400 bg-red-50/50 ring-1 ring-red-300' : 'border-gray-300 bg-white'
+                              }`}
+                            >
                               <input
                                 id="reg-photo-file"
                                 type="file"
-                                accept="image/*"
+                                aria-invalid={fieldErrors.profileImage ? 'true' : 'false'}
+                                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                 onChange={(e) => handleSelectCompressedFile(e, 'profileImage')}
                                 className="block w-full max-w-full min-w-0 text-xs text-gray-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
                               />
                             </div>
+                            <p className="text-[10px] text-gray-500 mt-1">Supported: JPG, PNG, WebP</p>
+                            {fieldErrors.profileImage && (
+                              <p role="alert" className="text-[11px] text-red-600 font-semibold mt-1">
+                                {fieldErrors.profileImage}
+                              </p>
+                            )}
                             {profileImageMeta && (
                               <p className="text-[11px] text-emerald-800 font-semibold mt-1 break-words">
                                 ✓ {profileImageFile?.name} ({formatBytesCompact(profileImageMeta.finalSize)}
@@ -1688,24 +1847,35 @@ export default function RegisterPage() {
 
                     {/* 1. Branch Selection */}
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                      <label htmlFor="reg-branch-select" className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
                         <Building2 className="w-3.5 h-3.5 text-emerald-700" />
                         Select Preferred Branch / Center <span className="text-red-500">*</span>
                       </label>
                       <select
                         id="reg-branch-select"
                         required
+                        aria-invalid={fieldErrors.branchId ? 'true' : 'false'}
                         value={String(formData.branchId || '')}
-                        onChange={(e) => setFormData({ ...formData, branchId: e.target.value })}
-                        className="w-full px-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                        onChange={(e) => {
+                          clearFieldError('branchId');
+                          setFormData({ ...formData, branchId: e.target.value });
+                        }}
+                        className={`w-full px-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs rounded-lg focus:outline-none focus:ring-2 transition ${
+                          fieldErrors.branchId
+                            ? 'border border-red-400 bg-red-50/40 focus:ring-red-500'
+                            : 'bg-white border border-gray-300 focus:ring-emerald-500 focus:border-transparent'
+                        }`}
                       >
-                        <option value="">Select Center Branch...</option>
+                        <option value="" disabled>Select Center Branch...</option>
                         {branches.map((b) => (
                           <option key={b.id} value={String(b.id)}>
                             {b.name} ({b.city || 'Center'}{b.district ? `, ${b.district}` : ''}) — Code: {b.branchCode}
                           </option>
                         ))}
                       </select>
+                      {fieldErrors.branchId && (
+                        <p role="alert" className="text-xs text-red-600 font-semibold">{fieldErrors.branchId}</p>
+                      )}
                       <p className="text-[11px] text-gray-500">
                         Primary branch where you will attend classes and appear for scheduled center examinations.
                       </p>
@@ -1713,16 +1883,24 @@ export default function RegisterPage() {
 
                     {/* 2. Enroll Class Selection */}
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                      <label htmlFor="reg-class-select" className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
                         <GraduationCap className="w-3.5 h-3.5 text-emerald-700" />
                         Select Enroll Class / Grade Level <span className="text-red-500">*</span>
                       </label>
                       <select
                         id="reg-class-select"
                         required
+                        aria-invalid={fieldErrors.classLevel ? 'true' : 'false'}
                         value={formData.classLevel}
-                        onChange={(e) => setFormData({ ...formData, classLevel: e.target.value })}
-                        className="w-full px-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition font-semibold text-emerald-900"
+                        onChange={(e) => {
+                          clearFieldError('classLevel');
+                          setFormData({ ...formData, classLevel: e.target.value });
+                        }}
+                        className={`w-full px-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs rounded-lg focus:outline-none focus:ring-2 transition font-semibold text-emerald-900 ${
+                          fieldErrors.classLevel
+                            ? 'border border-red-400 bg-red-50/40 focus:ring-red-500'
+                            : 'bg-white border border-gray-300 focus:ring-emerald-500 focus:border-transparent'
+                        }`}
                       >
                         {branchClasses.length > 0 ? (
                           branchClasses.map((clsName) => (
@@ -1731,9 +1909,12 @@ export default function RegisterPage() {
                             </option>
                           ))
                         ) : (
-                          <option value="">No classes available for this branch</option>
+                          <option value="" disabled>No classes available for this branch</option>
                         )}
                       </select>
+                      {fieldErrors.classLevel && (
+                        <p role="alert" className="text-xs text-red-600 font-semibold">{fieldErrors.classLevel}</p>
+                      )}
                       <p className="text-[11px] text-emerald-700 font-medium">
                         Showing classes offered at {selectedBranchObj?.name || 'this branch'}. Selecting this class filters available courses.
                       </p>
@@ -1742,7 +1923,7 @@ export default function RegisterPage() {
                     {/* 3. Program / Course Selection (Filtered by Enrolled Class) */}
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                        <label htmlFor="reg-course-select" className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
                           <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
                           Select Program / Course <span className="text-red-500">*</span>
                         </label>
@@ -1754,9 +1935,17 @@ export default function RegisterPage() {
                       <select
                         id="reg-course-select"
                         required
+                        aria-invalid={fieldErrors.courseId ? 'true' : 'false'}
                         value={formData.courseId}
-                        onChange={(e) => handleCourseChange(e.target.value)}
-                        className="w-full px-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition font-medium"
+                        onChange={(e) => {
+                          clearFieldError('courseId');
+                          handleCourseChange(e.target.value);
+                        }}
+                        className={`w-full px-3 py-2.5 min-h-[44px] md:min-h-[38px] text-base md:text-xs rounded-lg focus:outline-none focus:ring-2 transition font-medium ${
+                          fieldErrors.courseId
+                            ? 'border border-red-400 bg-red-50/40 focus:ring-red-500'
+                            : 'bg-white border border-gray-300 focus:ring-emerald-500 focus:border-transparent'
+                        }`}
                       >
                         {applicableCourses.length > 0 ? (
                           applicableCourses.map((c) => (
@@ -1765,9 +1954,12 @@ export default function RegisterPage() {
                             </option>
                           ))
                         ) : (
-                          <option value="">No courses available for selected branch and class</option>
+                          <option value="" disabled>No courses available for selected branch and class</option>
                         )}
                       </select>
+                      {fieldErrors.courseId && (
+                        <p role="alert" className="text-xs text-red-600 font-semibold">{fieldErrors.courseId}</p>
+                      )}
 
                       {/* Course summary badge */}
                       {applicableCourses.length === 0 && (
@@ -1874,8 +2066,8 @@ export default function RegisterPage() {
                               <Percent className="w-3 h-3 text-emerald-700" />
                               <span>Course + Online Exams</span>
                             </div>
-                            <span className="text-[10px] text-gray-500 block mt-0.5">
-                              Receives Temporary Subscription ID
+                            <span className="text-[10px] text-emerald-700 font-semibold block mt-0.5">
+                              Course + Online Exam Access
                             </span>
                           </div>
                         </div>
@@ -2269,7 +2461,11 @@ export default function RegisterPage() {
                             required
                             placeholder="e.g. UPI-202612345678"
                             value={formData.transactionId}
-                            onChange={(e) => setFormData({ ...formData, transactionId: e.target.value })}
+                            error={fieldErrors.transactionId}
+                            onChange={(e) => {
+                              clearFieldError('transactionId');
+                              setFormData({ ...formData, transactionId: e.target.value });
+                            }}
                             helperText="Enter 12-digit UPI reference or bank transaction ID."
                           />
 
@@ -2277,23 +2473,32 @@ export default function RegisterPage() {
                             <label htmlFor="reg-payment-proof" className="block text-sm font-medium text-gray-700 mb-1.5">
                               Payment Receipt / Screenshot Image <span className="text-red-500">*</span>
                             </label>
-                            <div className="border border-gray-300 rounded-lg bg-white p-1.5 min-h-[44px] md:min-h-[40px] flex items-center w-full max-w-full min-w-0 overflow-hidden shadow-sm">
+                            <div
+                              className={`border rounded-lg p-1.5 min-h-[44px] md:min-h-[40px] flex items-center w-full max-w-full min-w-0 overflow-hidden shadow-sm transition-colors ${
+                                fieldErrors.paymentProof ? 'border-red-400 bg-red-50/50 ring-1 ring-red-300' : 'border-gray-300 bg-white'
+                              }`}
+                            >
                               <input
                                 id="reg-payment-proof"
                                 type="file"
-                                accept="image/*"
+                                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                 required={feeCalculation.finalPayable > 0}
+                                aria-invalid={fieldErrors.paymentProof ? 'true' : 'false'}
                                 onChange={(e) => handleSelectCompressedFile(e, 'paymentProof')}
                                 className="block w-full max-w-full min-w-0 text-xs text-gray-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
                               />
                             </div>
-                            {proofMeta ? (
+                            {fieldErrors.paymentProof ? (
+                              <p role="alert" className="text-xs text-red-600 font-semibold mt-1">
+                                {fieldErrors.paymentProof}
+                              </p>
+                            ) : proofMeta ? (
                               <p className="text-[11px] text-emerald-800 font-semibold mt-1 break-words">
                                 ✓ {proofFile?.name} ({formatBytesCompact(proofMeta.finalSize)}
                                 {proofMeta.wasCompressed ? ` compressed from ${formatBytesCompact(proofMeta.originalSize)}` : ''})
                               </p>
                             ) : (
-                              <p className="text-xs text-gray-500 mt-1">Upload a payment screenshot image (JPG, PNG, WebP).</p>
+                              <p className="text-xs text-gray-500 mt-1">Supported: JPG, PNG, WebP image only.</p>
                             )}
                           </div>
                         </div>
@@ -2341,19 +2546,26 @@ export default function RegisterPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 pt-1 text-xs text-gray-700">
+                    <div className={`flex items-center gap-2 pt-1 text-xs ${fieldErrors.agreedToTerms ? 'text-red-700 font-semibold' : 'text-gray-700'}`}>
                       <input
                         type="checkbox"
                         id="terms"
                         required
+                        aria-invalid={fieldErrors.agreedToTerms ? 'true' : 'false'}
                         checked={formData.agreedToTerms}
-                        onChange={(e) => setFormData({ ...formData, agreedToTerms: e.target.checked })}
+                        onChange={(e) => {
+                          clearFieldError('agreedToTerms');
+                          setFormData({ ...formData, agreedToTerms: e.target.checked });
+                        }}
                         className="rounded text-emerald-700 focus:ring-emerald-600 h-4 w-4"
                       />
                       <label htmlFor="terms">
                         I confirm that the personal, academic, and fee payment details submitted above are authentic and accurate.
                       </label>
                     </div>
+                    {fieldErrors.agreedToTerms && (
+                      <p role="alert" className="text-xs text-red-600 font-semibold">{fieldErrors.agreedToTerms}</p>
+                    )}
                   </div>
                 )}
 
@@ -2382,6 +2594,7 @@ export default function RegisterPage() {
                 </div>
               </form>
             </Card>
+            </div>
           ) : null}
 
           <div className="text-center mt-6 text-xs text-gray-500 print:hidden">

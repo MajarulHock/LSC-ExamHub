@@ -30,6 +30,7 @@ router.delete('/plans/:id', authorize(['SUPER_ADMIN', 'ADMIN']), subController.d
 router.post('/payments', upload.single('paymentProof'), subController.submitPayment);
 router.get('/payments/my', subController.getMyPayments);
 router.get('/my-subscription', subController.getMySubscription);
+router.post('/:id/cancel', subController.cancelSubscription);
 
 // Tamper-evident Receipt Retrieval & Verification
 router.get('/payments/:id/receipt', subController.getPaymentReceipt);

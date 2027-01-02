@@ -5,7 +5,7 @@ export const metadata = {
   alternates: { canonical: '/register' },
   openGraph: {
     title: 'Student Registration & Admission Tracker | LSC ExamHub',
-    description: 'Complete 3-step student registration or check admission status with Temporary ID or Aadhaar.',
+    description: 'Complete 3-step student registration or check admission status with Official Student ID or Aadhaar.',
     url: '/register',
   },
 };

@@ -86,6 +86,7 @@ export default function AssignmentsManagementPage() {
   // Feedback and action loading
   const [actionLoading, setActionLoading] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
+  const [assignModalError, setAssignModalError] = useState('');
   const [selectedStaffAssignmentIds, setSelectedStaffAssignmentIds] = useState([]);
   const [selectedControllerAssignmentIds, setSelectedControllerAssignmentIds] = useState([]);
   const [bulkDeleteState, setBulkDeleteState] = useState({ open: false, type: '' });
@@ -96,11 +97,11 @@ export default function AssignmentsManagementPage() {
     setLoading(true);
     try {
       const [staffStudentRes, controllerExamRes, usersRes, studentsRes, examsRes] = await Promise.all([
-        api.get('/assignments/staff-students'),
-        api.get('/assignments/controller-exams'),
-        api.get('/users?limit=200'),
-        api.get('/students?compact=1&limit=300'),
-        api.get('/exams'),
+        api.get('/assignments/staff-students', {}, { bypassCache: true }),
+        api.get('/assignments/controller-exams', {}, { bypassCache: true }),
+        api.get('/users?limit=200', {}, { bypassCache: true }),
+        api.get('/students?compact=1&limit=300', {}, { bypassCache: true }),
+        api.get('/exams', {}, { bypassCache: true }),
       ]);
 
       if (staffStudentRes.success && staffStudentRes.data) {
@@ -212,12 +213,18 @@ export default function AssignmentsManagementPage() {
   // -------------------------------------------------------------
   const handleAssignStaffSubmit = async (e) => {
     e.preventDefault();
-    if (!staffStudentForm.staffId) {
-      setFeedback({ type: 'error', message: 'Please select a staff member.' });
+    setAssignModalError('');
+    const validStaff = staffUsers.find((s) => String(s.id) === String(staffStudentForm.staffId));
+    if (!staffStudentForm.staffId || !validStaff) {
+      const msg = 'Please select a valid Staff Member (Teacher or Exam Controller) from the list.';
+      setAssignModalError(msg);
+      setFeedback({ type: 'error', message: msg });
       return;
     }
     if (staffStudentForm.studentIds.length === 0) {
-      setFeedback({ type: 'error', message: 'Please select at least one student.' });
+      const msg = 'Please select at least one student for assignment.';
+      setAssignModalError(msg);
+      setFeedback({ type: 'error', message: msg });
       return;
     }
 
@@ -233,12 +240,14 @@ export default function AssignmentsManagementPage() {
 
       if (res.success) {
         setFeedback({ type: 'success', message: res.message });
+        setAssignModalError('');
         setShowAssignStaffModal(false);
         setStaffStudentForm({ staffId: '', studentIds: [], notes: '' });
         setStudentModalSearch('');
         loadData();
       }
     } catch (err) {
+      setAssignModalError(err.message || 'Failed to assign staff.');
       setFeedback({ type: 'error', message: err.message || 'Failed to assign staff.' });
     } finally {
       setActionLoading(false);
@@ -250,12 +259,18 @@ export default function AssignmentsManagementPage() {
   // -------------------------------------------------------------
   const handleAssignExamSubmit = async (e) => {
     e.preventDefault();
-    if (!controllerExamForm.controllerId) {
-      setFeedback({ type: 'error', message: 'Please select an Exam Controller.' });
+    setAssignModalError('');
+    const validCtrl = examControllers.find((c) => String(c.id) === String(controllerExamForm.controllerId));
+    if (!controllerExamForm.controllerId || !validCtrl) {
+      const msg = 'Please select a valid Exam Controller from the list.';
+      setAssignModalError(msg);
+      setFeedback({ type: 'error', message: msg });
       return;
     }
     if (controllerExamForm.examIds.length === 0) {
-      setFeedback({ type: 'error', message: 'Please select at least one examination.' });
+      const msg = 'Please select at least one examination for assignment.';
+      setAssignModalError(msg);
+      setFeedback({ type: 'error', message: msg });
       return;
     }
 
@@ -1034,11 +1049,17 @@ export default function AssignmentsManagementPage() {
       {/* ============================================================= */}
       <Modal
         isOpen={showAssignStaffModal}
-        onClose={() => setShowAssignStaffModal(false)}
+        onClose={() => { setShowAssignStaffModal(false); setAssignModalError(''); }}
         title="Assign Staff to Students"
         size="lg"
       >
         <form onSubmit={handleAssignStaffSubmit} className="space-y-4 text-xs">
+          {assignModalError && (
+            <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{assignModalError}</span>
+            </div>
+          )}
           <div>
             <label className="block font-semibold text-gray-700 mb-1">
               Select Staff Member (Teacher or Exam Controller) *
@@ -1046,12 +1067,17 @@ export default function AssignmentsManagementPage() {
             <select
               required
               value={staffStudentForm.staffId}
-              onChange={(e) => setStaffStudentForm({ ...staffStudentForm, staffId: e.target.value })}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                if (!nextId || !staffUsers.some((s) => String(s.id) === String(nextId))) return;
+                setAssignModalError('');
+                setStaffStudentForm({ ...staffStudentForm, staffId: nextId });
+              }}
               className="w-full text-xs border border-gray-300 rounded-lg p-2.5 bg-white focus:ring-1 focus:ring-emerald-600"
             >
-              <option value="">-- Select Faculty / Controller --</option>
+              <option value="" disabled>-- Select Faculty / Controller --</option>
               {staffUsers.map((staff) => (
-                <option key={staff.id} value={staff.id}>
+                <option key={staff.id} value={String(staff.id)}>
                   {staff.teacherProfile?.fullName || staff.adminProfile?.fullName || staff.email} ({staff.role}) - {staff.email}
                 </option>
               ))}
@@ -1158,7 +1184,7 @@ export default function AssignmentsManagementPage() {
               type="submit"
               variant="primary"
               size="sm"
-              disabled={actionLoading || staffStudentForm.studentIds.length === 0 || !staffStudentForm.staffId}
+              disabled={actionLoading}
             >
               {actionLoading ? 'Assigning...' : `Assign ${staffStudentForm.studentIds.length} Student(s)`}
             </Button>
@@ -1171,11 +1197,17 @@ export default function AssignmentsManagementPage() {
       {/* ============================================================= */}
       <Modal
         isOpen={showAssignExamModal}
-        onClose={() => setShowAssignExamModal(false)}
+        onClose={() => { setShowAssignExamModal(false); setAssignModalError(''); }}
         title="Assign Exam Controller to Examinations"
         size="lg"
       >
         <form onSubmit={handleAssignExamSubmit} className="space-y-4 text-xs">
+          {assignModalError && (
+            <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{assignModalError}</span>
+            </div>
+          )}
           <div>
             <label className="block font-semibold text-gray-700 mb-1">
               Select Exam Controller *
@@ -1183,14 +1215,17 @@ export default function AssignmentsManagementPage() {
             <select
               required
               value={controllerExamForm.controllerId}
-              onChange={(e) =>
-                setControllerExamForm({ ...controllerExamForm, controllerId: e.target.value })
-              }
+              onChange={(e) => {
+                const nextId = e.target.value;
+                if (!nextId || !examControllers.some((c) => String(c.id) === String(nextId))) return;
+                setAssignModalError('');
+                setControllerExamForm({ ...controllerExamForm, controllerId: nextId });
+              }}
               className="w-full text-xs border border-gray-300 rounded-lg p-2.5 bg-white focus:ring-1 focus:ring-purple-600"
             >
-              <option value="">-- Select Exam Controller --</option>
+              <option value="" disabled>-- Select Exam Controller --</option>
               {examControllers.map((ctrl) => (
-                <option key={ctrl.id} value={ctrl.id}>
+                <option key={ctrl.id} value={String(ctrl.id)}>
                   {ctrl.adminProfile?.fullName || ctrl.email} - {ctrl.email}
                 </option>
               ))}
@@ -1297,7 +1332,7 @@ export default function AssignmentsManagementPage() {
               type="submit"
               variant="primary"
               size="sm"
-              disabled={actionLoading || controllerExamForm.examIds.length === 0 || !controllerExamForm.controllerId}
+              disabled={actionLoading}
             >
               {actionLoading ? 'Assigning...' : `Assign ${controllerExamForm.examIds.length} Exam(s)`}
             </Button>

@@ -1169,6 +1169,8 @@ async function enrollCourse(req, res, next) {
       req,
     });
 
+    await Promise.allSettled([invalidateNamespace('courses'), invalidateNamespace('branches')]);
+
     return res.status(200).json({
       success: true,
       message: validatedCouponInfo
@@ -1187,6 +1189,80 @@ async function enrollCourse(req, res, next) {
   }
 }
 
+/**
+ * Student cancels their own active course enrollment
+ */
+async function cancelCourseEnrollment(req, res, next) {
+  try {
+    const courseId = parseInt(req.params.id, 10);
+    if (!courseId || isNaN(courseId)) {
+      return res.status(400).json({ success: false, message: 'Invalid course ID.' });
+    }
+    if (!req.student) {
+      return res.status(403).json({ success: false, message: 'Student profile is required.' });
+    }
+
+    const existingEnrollment = await prisma.studentEnrollment.findUnique({
+      where: {
+        studentId_courseId: { studentId: req.student.id, courseId },
+      },
+      include: { course: true },
+    });
+
+    const isPrimaryOnly = req.student.courseId === courseId && (!existingEnrollment || existingEnrollment.status === 'ACTIVE');
+    if ((!existingEnrollment || existingEnrollment.status !== 'ACTIVE') && !isPrimaryOnly) {
+      return res.status(404).json({
+        success: false,
+        message: 'You do not have an active enrollment in this course.',
+        code: 'ENROLLMENT_NOT_FOUND',
+      });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.studentEnrollment.upsert({
+        where: { studentId_courseId: { studentId: req.student.id, courseId } },
+        update: { status: 'INACTIVE' },
+        create: { studentId: req.student.id, courseId, status: 'INACTIVE' },
+      });
+
+      if (req.student.courseId === courseId) {
+        const nextActive = await tx.studentEnrollment.findFirst({
+          where: { studentId: req.student.id, status: 'ACTIVE', courseId: { not: courseId } },
+          orderBy: { enrolledAt: 'desc' },
+        });
+        await tx.studentProfile.update({
+          where: { id: req.student.id },
+          data: {
+            courseId: nextActive ? nextActive.courseId : null,
+            batchId: nextActive ? nextActive.batchId : null,
+          },
+        });
+      }
+    });
+
+    await recordAudit({
+      actorId: req.user.id,
+      actorName: req.student.fullName || req.user.email,
+      actorRole: 'STUDENT',
+      branchId: req.student.branchId,
+      action: 'STUDENT_COURSE_CANCELLED',
+      entityType: 'COURSE',
+      entityId: existingEnrollment?.course?.code || String(courseId),
+      afterState: { studentId: req.student.id, courseId, status: 'INACTIVE' },
+      req,
+    });
+
+    await Promise.allSettled([invalidateNamespace('courses'), invalidateNamespace('branches')]);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Course enrollment cancelled successfully.',
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   getAllCourses,
   getCourseById,
@@ -1197,4 +1273,5 @@ module.exports = {
   createChapter,
   createBatch,
   enrollCourse,
+  cancelCourseEnrollment,
 };
