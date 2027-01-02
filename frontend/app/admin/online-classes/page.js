@@ -800,7 +800,7 @@ export default function AdminOnlineClassesPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative flex-1 min-w-[180px]">
+                    <div className="relative w-full sm:flex-1 sm:min-w-[180px] min-w-0">
                       <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2.5" />
                       <input
                         type="text"

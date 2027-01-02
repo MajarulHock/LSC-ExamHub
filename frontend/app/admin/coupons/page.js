@@ -460,7 +460,37 @@ export default function AdminCouponsPage() {
           )}
         </div>
 
-        <div tabIndex={0} role="region" aria-labelledby={summaryHeadingId} className="overflow-x-auto">
+        <div className="md:hidden divide-y divide-gray-100">
+          {courseSummary.length === 0 ? (
+            <div className="px-4 py-6 text-center text-xs text-gray-500">
+              No coupons created yet.
+            </div>
+          ) : (
+            courseSummary.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                onClick={() => setCourseFilter(String(row.courseId))}
+                className={`w-full text-left p-3.5 space-y-1.5 transition-colors ${
+                  String(courseFilter) === String(row.courseId) ? 'bg-emerald-50/70' : 'hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-xs text-gray-900 truncate">{row.course?.name || `Course #${row.courseId}`}</p>
+                  <code className="font-mono font-bold text-xs text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex-shrink-0">
+                    {row.code}
+                  </code>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-600">
+                  <span className="font-bold text-emerald-800">{formatDiscountLabel(row.discountType, row.discountValue)}</span>
+                  <span>{row.remainingUses}/{row.maxUses} left • {row.usedCount} used • Max {row.maxUsesPerUser}/user</span>
+                </div>
+              </button>
+            ))
+          )}
+        </div>
+
+        <div tabIndex={0} role="region" aria-labelledby={summaryHeadingId} className="hidden md:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 text-xs">
             <thead className="bg-gray-50">
               <tr>
@@ -641,7 +671,85 @@ export default function AdminCouponsPage() {
           </h2>
         </div>
 
-        <div tabIndex={0} role="region" aria-labelledby={listHeadingId} className="overflow-x-auto max-h-[600px]">
+        {/* Mobile Stacked Coupon Cards */}
+        <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+          {loading ? (
+            <div className="px-5 py-8 text-center text-xs text-gray-500">Loading coupons...</div>
+          ) : coupons.length === 0 ? (
+            <div className="px-5 py-8 text-center text-xs text-gray-500">
+              No coupons found. Tap <strong>Create Course Coupon</strong> to add one.
+            </div>
+          ) : (
+            coupons.map((c) => {
+              const maxUses = Math.max(1, Number(c.maxUses) || 1);
+              const usedCount = Number(c.usedCount) || 0;
+              const remaining = Math.max(0, maxUses - usedCount);
+              return (
+                <div key={c.id} className="p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select coupon ${c.code}`}
+                        checked={selectedIds.includes(c.id)}
+                        onChange={() => setSelectedIds(toggleIdInList(selectedIds, c.id))}
+                        className="rounded border-gray-300 text-emerald-700"
+                      />
+                      <code className="font-mono font-extrabold text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                        {c.code}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCode(c.code, c.id)}
+                        className="p-1.5 rounded hover:bg-gray-100 text-gray-500"
+                        title="Copy coupon code"
+                      >
+                        {copiedId === c.id ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    <Badge variant={getStatusBadgeVariant(c.status)} size="sm">
+                      {c.status === 'USED' ? 'EXHAUSTED' : c.status}
+                    </Badge>
+                  </div>
+
+                  <div className="bg-gray-50 rounded-lg p-2.5 border border-gray-100 text-xs space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-gray-900 truncate">{c.course?.name || `Course #${c.courseId}`}</span>
+                      <span className="font-extrabold text-emerald-800 flex-shrink-0">{formatDiscountLabel(c.discountType, c.discountValue)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-gray-600">
+                      <span>{remaining} left ({usedCount}/{maxUses} used)</span>
+                      <span>Max {c.maxUsesPerUser || 1}/user</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <Button type="button" size="sm" variant="outline" onClick={() => setRedemptionModal(c)}>
+                      <Users className="w-3.5 h-3.5 mr-1" /> {usedCount}
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => handleOpenEdit(c)}>
+                      <Edit2 className="w-3.5 h-3.5 mr-1" /> Edit
+                    </Button>
+                    {(c.status === 'ACTIVE' || c.status === 'INACTIVE') && (
+                      <Button type="button" size="sm" variant="outline" onClick={() => handleToggleStatus(c)}>
+                        {c.status === 'ACTIVE' ? (
+                          <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
+                        ) : (
+                          <PlayCircle className="w-3.5 h-3.5 text-emerald-700" />
+                        )}
+                      </Button>
+                    )}
+                    <Button type="button" size="sm" variant="danger" onClick={() => handleDeleteSingle(c)} className="ml-auto">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div tabIndex={0} role="region" aria-labelledby={listHeadingId} className="hidden md:block overflow-x-auto max-h-[600px]">
           <table className="min-w-full divide-y divide-gray-200 text-xs">
             <thead className="bg-gray-50 sticky top-0 z-10">
               <tr>

@@ -41,7 +41,7 @@
 
 html {
   scroll-padding-top: 5.5rem;
-  scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 html,
@@ -456,11 +456,15 @@ code, pre, kbd {
   }
 }
 
+/* Prevent GPU layer shimmer and fixed-context trapping inside scrollable containers */
 .page-smooth-enter {
-  animation: pageSmoothEnter 0.18s cubic-bezier(0, 0, 0.2, 1) forwards;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-  transform: translateZ(0);
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+  .page-smooth-enter {
+    animation: pageSmoothEnter 0.16s ease-out;
+  }
 }
 
 .tab-btn-smooth {
@@ -652,16 +656,20 @@ dialog.examhub-modal::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   background-color: rgba(15, 23, 42, 0);
-  backdrop-filter: blur(0px);
-  transition-property: background-color, backdrop-filter, display, overlay;
-  transition-duration: 0.2s;
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.18s;
   transition-timing-function: ease-out;
   transition-behavior: allow-discrete;
 }
 
 dialog.examhub-modal[open]::backdrop {
-  background-color: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(4px);
+  background-color: rgba(15, 23, 42, 0.58);
+}
+
+@media (min-width: 1024px) and (pointer: fine) {
+  dialog.examhub-modal::backdrop {
+    backdrop-filter: blur(3px);
+  }
 }
 
 @starting-style {
@@ -671,7 +679,27 @@ dialog.examhub-modal[open]::backdrop {
 
   dialog.examhub-modal[open]::backdrop {
     background-color: rgba(15, 23, 42, 0);
-    backdrop-filter: blur(0px);
+  }
+}
+
+/* Mobile-First Admin Portal Shell Ergonomics */
+.admin-portal-main {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.admin-mobile-dock {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
+}
+
+@media (max-width: 767px) {
+  .admin-portal-main table button,
+  .admin-portal-main .admin-touch-row button,
+  .admin-portal-main .admin-touch-row a[href] {
+    min-height: 38px;
   }
 }
 

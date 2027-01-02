@@ -145,9 +145,69 @@ export default function AdminRetakesPage() {
         </span>
       </div>
 
-      {/* Retake Table */}
+      {/* Retake Cards (Mobile) + Table (Desktop) */}
       <Card className="p-0 border-gray-200 bg-white overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
+        <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+          {loading ? (
+            <div className="px-5 py-8 text-center text-xs text-gray-500">Loading retake requests...</div>
+          ) : filteredRetakes.length === 0 ? (
+            <div className="px-5 py-8 text-center text-xs text-gray-500">No retake requests found matching criteria.</div>
+          ) : (
+            filteredRetakes.map((r) => (
+              <div key={r.id} className="p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-gray-900 truncate">{r.student?.fullName}</p>
+                    <p className="font-mono text-xs text-emerald-800 font-semibold">{r.student?.studentId}</p>
+                  </div>
+                  <Badge variant={r.status} size="sm">{r.status}</Badge>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-2.5 border border-gray-100 space-y-1 text-xs">
+                  <p className="font-semibold text-gray-900">{r.exam?.title} <span className="font-mono text-[10px] text-gray-400">({r.exam?.examCode})</span></p>
+                  {r.attempt && (
+                    <p className="text-[11px] text-gray-600">
+                      Previous Score: <strong>{r.attempt.score} pts ({r.attempt.percentage}%)</strong>
+                    </p>
+                  )}
+                  <p className="text-gray-700 text-xs">{r.reason}</p>
+                </div>
+                {r.status === 'PENDING' ? (
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button
+                      size="sm"
+                      variant="success"
+                      className="flex-1 justify-center"
+                      onClick={() => {
+                        setActionModal({ open: true, type: 'APPROVE', retake: r });
+                        setAdminComment('');
+                        setExtraTimeMinutes(0);
+                      }}
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      className="flex-1 justify-center"
+                      onClick={() => {
+                        setActionModal({ open: true, type: 'REJECT', retake: r });
+                        setAdminComment('');
+                      }}
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-gray-400 italic">
+                    {r.reviewedAt ? `Reviewed on ${new Date(r.reviewedAt).toLocaleDateString()}` : 'Resolved'}
+                  </p>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 text-xs">
             <thead className="bg-gray-50">
               <tr>

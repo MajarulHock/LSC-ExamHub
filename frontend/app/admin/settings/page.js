@@ -1528,7 +1528,7 @@ export default function AdminSettingsPage() {
                       placeholder="/logo/logo.png or leave empty to inherit Header Logo"
                       value={settings.hero_card_logo_url ?? ''}
                       onChange={(e) => handleChange('hero_card_logo_url', e.target.value)}
-                      className="flex-1 min-w-[200px] p-2.5 rounded-lg border border-gray-300 text-xs font-mono"
+                      className="w-full sm:w-auto sm:flex-1 sm:min-w-[200px] min-w-0 p-2.5 rounded-lg border border-gray-300 text-base md:text-xs font-mono"
                     />
                     <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold text-xs">
                       <Upload className="w-3.5 h-3.5" />
@@ -3018,7 +3018,7 @@ export default function AdminSettingsPage() {
                       placeholder="/logo/logo.png or https://example.com/logo.png"
                       value={settings.header_logo_url}
                       onChange={(e) => handleChange('header_logo_url', e.target.value)}
-                      className="flex-1 min-w-[200px] p-2.5 rounded-lg border border-gray-300 text-xs font-mono"
+                      className="w-full sm:w-auto sm:flex-1 sm:min-w-[200px] min-w-0 p-2.5 rounded-lg border border-gray-300 text-base md:text-xs font-mono"
                     />
                     <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold text-xs">
                       <Upload className="w-3.5 h-3.5" />
@@ -3173,7 +3173,7 @@ export default function AdminSettingsPage() {
                       placeholder="/logo/logo.png or https://example.com/logo.png"
                       value={settings.footer_logo_url}
                       onChange={(e) => handleChange('footer_logo_url', e.target.value)}
-                      className="flex-1 min-w-[200px] p-2.5 rounded-lg border border-gray-300 text-xs font-mono"
+                      className="w-full sm:w-auto sm:flex-1 sm:min-w-[200px] min-w-0 p-2.5 rounded-lg border border-gray-300 text-base md:text-xs font-mono"
                     />
                     <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold text-xs">
                       <Upload className="w-3.5 h-3.5" />
@@ -3913,7 +3913,7 @@ export default function AdminSettingsPage() {
                   {/* Body Content */}
                   <div className="my-6 space-y-4">
                     {isChecked('login_show_main_logo', true) && (
-                      <div className="w-16 h-16 bg-white/10 rounded-xl p-2 backdrop-blur border border-white/20 flex items-center justify-center">
+                      <div className="w-16 h-16 bg-white/15 rounded-xl p-2 border border-white/25 flex items-center justify-center">
                         <img
                           src={settings.login_main_logo_url || '/logo/logo.png'}
                           alt="Main Logo"
@@ -4292,8 +4292,8 @@ export default function AdminSettingsPage() {
           </div>
         )}
 
-        {/* Bottom Save Action Bar */}
-        <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white/95 backdrop-blur px-4 py-3 shadow-md">
+        {/* Bottom Save Action Bar (Clears Mobile Bottom Nav Dock cleanly) */}
+        <div className="sticky bottom-[4.25rem] md:bottom-3 z-20 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl border border-gray-200 bg-white md:bg-white/95 md:backdrop-blur px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-md">
           <p className="text-xs text-gray-600">
             Click <strong>Save All Changes</strong> to publish your updates live to the public website.
           </p>

@@ -2649,7 +2649,7 @@ export default function AdminOMRSuitePage() {
           <div
             className={
               isSheetFullscreen
-                ? 'fixed inset-0 z-50 bg-gray-950/95 overflow-auto flex flex-col p-4 backdrop-blur-md'
+                ? 'fixed inset-0 z-50 bg-gray-950/95 overflow-auto flex flex-col p-3 sm:p-4'
                 : 'flex justify-center p-4 bg-gray-200 rounded-2xl overflow-x-auto shadow-inner'
             }
           >

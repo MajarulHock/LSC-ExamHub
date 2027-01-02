@@ -395,7 +395,101 @@ export default function AdminResultsPage() {
       )}
 
       <Card className="p-0 border-gray-200 bg-white overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile Stacked Result Cards */}
+        <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+          {filteredResults.length === 0 ? (
+            <div className="px-5 py-8 text-center text-xs text-gray-500">
+              No matching examination results found.
+            </div>
+          ) : (
+            filteredResults.map((r) => (
+              <div
+                key={r.id}
+                className={`p-3.5 space-y-2.5 ${
+                  selectedResultIds.includes(r.id) ? 'bg-red-50/40' : 'bg-white'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    {canDelete && (
+                      <input
+                        type="checkbox"
+                        checked={selectedResultIds.includes(r.id)}
+                        onChange={() => setSelectedResultIds((prev) => toggleIdInList(prev, r.id))}
+                        aria-label={`Select result ${r.id}`}
+                        className="w-4 h-4 mt-1 rounded border-gray-300 text-red-600"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm text-gray-900 truncate">{r.student?.fullName}</p>
+                      <p className="font-mono text-xs text-emerald-800 font-semibold">{r.student?.studentId}</p>
+                    </div>
+                  </div>
+                  <Badge variant={r.resultStatus} size="sm">{r.resultStatus}</Badge>
+                </div>
+
+                <div className="bg-gray-50 rounded-lg p-2.5 border border-gray-100 space-y-1 text-xs">
+                  <p className="font-semibold text-gray-900 truncate">{r.exam?.title}</p>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-emerald-900">
+                      {r.obtainedMarks} / {r.totalMarks} ({Number(r.percentage).toFixed(1)}%)
+                    </span>
+                    <span className={r.isPublished ? 'text-emerald-700 font-bold' : 'text-amber-700 font-bold'}>
+                      {r.isPublished ? 'Visible' : 'Hidden'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    loading={detailLoadingId === r.id}
+                    onClick={() => handleInspectResult(r)}
+                  >
+                    <Eye className="w-3.5 h-3.5 mr-1" /> Answers
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => openGradingModal(r)}>
+                    <Edit3 className="w-3.5 h-3.5 mr-1" /> Grade
+                  </Button>
+                  {canToggleVisibility && (
+                    r.isPublished ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        loading={togglingId === r.id}
+                        onClick={() => handleToggleVisibility(r, false)}
+                      >
+                        <EyeOff className="w-3.5 h-3.5 mr-1 text-amber-700" /> Hide
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="success"
+                        loading={togglingId === r.id}
+                        onClick={() => handleToggleVisibility(r, true)}
+                      >
+                        <Send className="w-3.5 h-3.5 mr-1" /> Show
+                      </Button>
+                    )
+                  )}
+                  {canDelete && (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => handleDeleteResultClick(r)}
+                      className="text-white ml-auto"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 text-xs">
             <thead className="bg-gray-50">
               <tr>

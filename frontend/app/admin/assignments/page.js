@@ -680,9 +680,69 @@ export default function AssignmentsManagementPage() {
             );
           })()}
 
-          {/* Table */}
+          {/* Mobile Stacked Cards + Desktop Table */}
           <Card className="p-0 border-gray-200 bg-white overflow-hidden shadow-sm">
-            <div className="overflow-x-auto">
+            <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+              {loading ? (
+                <div className="px-5 py-8 text-center text-xs text-gray-500">Loading student assignments...</div>
+              ) : filteredStaffStudentAssignments.length === 0 ? (
+                <div className="px-5 py-8 text-center text-xs text-gray-500">
+                  No staff-to-student assignments found matching your criteria.
+                </div>
+              ) : (
+                filteredStaffStudentAssignments.map((assignment) => (
+                  <div
+                    key={assignment.id}
+                    className={`p-3.5 space-y-2.5 ${
+                      selectedStaffAssignmentIds.includes(assignment.id) ? 'bg-red-50/40' : 'bg-white'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={selectedStaffAssignmentIds.includes(assignment.id)}
+                          onChange={() =>
+                            setSelectedStaffAssignmentIds((prev) => toggleIdInList(prev, assignment.id))
+                          }
+                          aria-label={`Select staff assignment ${assignment.id}`}
+                          className="w-4 h-4 mt-1 rounded border-gray-300 text-red-600"
+                        />
+                        <div className="min-w-0">
+                          <span className="font-mono text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                            {assignment.student.studentId}
+                          </span>
+                          <p className="font-bold text-sm text-gray-900 mt-0.5 truncate">{assignment.student.fullName}</p>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setDeleteModal({ open: true, type: 'staff-student', item: assignment })
+                        }
+                        className="text-red-600 border-red-200 hover:bg-red-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 mr-1" /> Remove
+                      </Button>
+                    </div>
+
+                    <div className="bg-gray-50 rounded-lg p-2.5 border border-gray-100 text-xs space-y-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-gray-500">Supervisor:</span>
+                        <strong className="text-gray-900">{assignment.staff.name}</strong>
+                        {renderRoleBadge(assignment.staff.role)}
+                      </div>
+                      <p className="text-[11px] text-gray-500">
+                        Assigned by {assignment.assignedBy.name} • {new Date(assignment.assignedAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200 text-xs">
                 <thead className="bg-gray-50">
                   <tr>
@@ -884,9 +944,73 @@ export default function AssignmentsManagementPage() {
             );
           })()}
 
-          {/* Table */}
+          {/* Mobile Stacked Cards + Desktop Table */}
           <Card className="p-0 border-gray-200 bg-white overflow-hidden shadow-sm">
-            <div className="overflow-x-auto">
+            <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+              {loading ? (
+                <div className="px-5 py-8 text-center text-xs text-gray-500">
+                  Loading exam controller assignments...
+                </div>
+              ) : filteredControllerExamAssignments.length === 0 ? (
+                <div className="px-5 py-8 text-center text-xs text-gray-500">
+                  No exam controller assignments found matching your criteria.
+                </div>
+              ) : (
+                filteredControllerExamAssignments.map((assignment) => (
+                  <div
+                    key={assignment.id}
+                    className={`p-3.5 space-y-2.5 ${
+                      selectedControllerAssignmentIds.includes(assignment.id) ? 'bg-red-50/40' : 'bg-white'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={selectedControllerAssignmentIds.includes(assignment.id)}
+                          onChange={() =>
+                            setSelectedControllerAssignmentIds((prev) =>
+                              toggleIdInList(prev, assignment.id)
+                            )
+                          }
+                          aria-label={`Select controller assignment ${assignment.id}`}
+                          className="w-4 h-4 mt-1 rounded border-gray-300 text-red-600"
+                        />
+                        <div className="min-w-0">
+                          <span className="font-mono text-[11px] font-bold text-purple-800 bg-purple-50 px-2 py-0.5 rounded border border-purple-100">
+                            {assignment.exam.examCode}
+                          </span>
+                          <p className="font-bold text-sm text-gray-900 mt-0.5 truncate">{assignment.exam.title}</p>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setDeleteModal({ open: true, type: 'controller-exam', item: assignment })
+                        }
+                        className="text-red-600 border-red-200 hover:bg-red-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 mr-1" /> Remove
+                      </Button>
+                    </div>
+
+                    <div className="bg-gray-50 rounded-lg p-2.5 border border-gray-100 text-xs space-y-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-gray-500">Controller:</span>
+                        <strong className="text-gray-900">{assignment.controller.name}</strong>
+                        {renderRoleBadge(assignment.controller.role)}
+                      </div>
+                      <p className="text-[11px] text-gray-500">
+                        Assigned by {assignment.assignedBy.name} • {new Date(assignment.assignedAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200 text-xs">
                 <thead className="bg-gray-50">
                   <tr>

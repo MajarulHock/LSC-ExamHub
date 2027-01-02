@@ -16,6 +16,7 @@ import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import { DashboardKpiSkeleton } from '../../../components/ui/Skeleton';
 import { useAuth } from '../../../context/AuthContext';
+import useSafePolling from '../../../hooks/useSafePolling';
 
 const BulkUploadModal = dynamic(() => import('../../../components/ui/BulkUploadModal'), {
   ssr: false,
@@ -137,36 +138,35 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    if (!user?.role) return;
+    if (!user?.role) return undefined;
     if (user.role === 'BRANCH_ADMIN') {
       router.push('/branch-admin/dashboard');
-      return;
+      return undefined;
     }
     loadStats();
     loadLiveOverview(false);
 
-    const refreshAll = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      loadStats();
-      if (canViewLiveMonitor) loadLiveOverview(true);
-    };
     const refreshOnAuth = () => {
       loadStats();
       if (canViewLiveMonitor) loadLiveOverview(false);
     };
 
-    const interval = setInterval(refreshAll, 15000);
     window.addEventListener('lsc:auth-changed', refreshOnAuth);
-    window.addEventListener('focus', refreshAll);
-    document.addEventListener('visibilitychange', refreshAll);
-
     return () => {
-      clearInterval(interval);
       window.removeEventListener('lsc:auth-changed', refreshOnAuth);
-      window.removeEventListener('focus', refreshAll);
-      document.removeEventListener('visibilitychange', refreshAll);
     };
   }, [user?.id, user?.role]);
+
+  useSafePolling(
+    async () => {
+      await loadStats();
+      if (canViewLiveMonitor) {
+        await loadLiveOverview(true);
+      }
+    },
+    20000,
+    { enabled: Boolean(user?.role && user.role !== 'BRANCH_ADMIN') }
+  );
 
   const handleSeedSimulation = async () => {
     try {

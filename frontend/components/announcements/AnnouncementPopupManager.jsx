@@ -208,7 +208,7 @@ export default function AnnouncementPopupManager() {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-black/55 backdrop-blur-xs overflow-y-auto"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-black/60 md:backdrop-blur-xs overflow-y-auto"
       onClick={handleDismissCurrent}
     >
       <div

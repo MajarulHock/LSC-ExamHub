@@ -24,17 +24,17 @@ export default function AuthTransitionOverlay({
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-[99999] flex items-center justify-center bg-gray-950/70 backdrop-blur-md transition-opacity duration-300 animate-fadeIn"
+      className="fixed inset-0 z-[99999] flex items-center justify-center bg-gray-950/80 md:backdrop-blur-md transition-opacity duration-200 animate-fadeIn"
     >
-      <div className="relative max-w-sm w-full mx-4 p-8 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl shadow-2xl flex flex-col items-center text-center animate-auth-modal overflow-hidden">
-        {/* Subtle Ambient Background Gradient */}
+      <div className="relative max-w-sm w-full mx-4 p-6 sm:p-8 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl shadow-2xl flex flex-col items-center text-center animate-auth-modal overflow-hidden">
+        {/* Subtle Ambient Accent */}
         <div
-          className={`absolute -top-24 -left-24 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
+          className={`hidden md:block absolute -top-24 -left-24 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
             isLogin ? 'bg-emerald-500/20' : 'bg-indigo-500/20'
           }`}
         />
         <div
-          className={`absolute -bottom-24 -right-24 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
+          className={`hidden md:block absolute -bottom-24 -right-24 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
             isLogin ? 'bg-teal-500/15' : 'bg-purple-500/15'
           }`}
         />

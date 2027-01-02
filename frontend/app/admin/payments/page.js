@@ -426,9 +426,97 @@ export default function AdminPaymentsPage() {
         </div>
       </div>
 
-      {/* Payment Records Table */}
+      {/* Mobile Payment Verification Cards + Desktop Table */}
       <Card className="p-0 border-gray-200 bg-white overflow-hidden">
-        <div className="overflow-x-auto">
+        {payments.length === 0 ? (
+          <div className="md:hidden px-5 py-8 text-center text-xs text-gray-500">
+            No payment submissions found matching filter.
+          </div>
+        ) : (
+          <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+            {payments.map((p) => (
+              <div key={p.id} className="p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="font-mono font-bold text-xs text-emerald-800 block">{p.paymentReference}</span>
+                    <p className="font-bold text-sm text-gray-900 truncate">{p.student?.fullName}</p>
+                    <p className="text-[11px] text-gray-500 font-mono">{p.student?.studentId}</p>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <p className="font-black text-base text-gray-900">₹{p.amount}</p>
+                    <Badge variant={p.status} size="sm">{p.status}</Badge>
+                  </div>
+                </div>
+
+                <div className="bg-gray-50 rounded-lg p-2.5 border border-gray-100 space-y-1 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-emerald-800 truncate">
+                      {p.plan?.name || (p.course ? `Course: ${p.course.name}` : 'Fee Payment')}
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded border flex-shrink-0 ${
+                        p.recipientScope === 'BRANCH'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-blue-50 text-blue-800 border-blue-200'
+                      }`}
+                    >
+                      {p.recipientScope === 'BRANCH' ? 'BRANCH UPI' : 'GLOBAL UPI'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-gray-600">
+                    <span>{p.paymentMethod} • UTR: <strong className="font-mono">{p.transactionId || 'N/A'}</strong></span>
+                    {p.student?.branch && <span className="font-semibold text-purple-800">{p.student.branch.name}</span>}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {(p.proofFile || p.paymentProofUrl) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setPreviewProof(resolveBackendAssetUrl(p.proofFile || p.paymentProofUrl))}
+                      className="text-gray-700"
+                    >
+                      <Eye className="w-3.5 h-3.5 mr-1" /> Proof
+                    </Button>
+                  )}
+                  {p.status === 'VERIFIED' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleOpenSignedReceipt(p.id)}
+                      className="border-emerald-300 text-emerald-800"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 mr-1" /> Receipt
+                    </Button>
+                  )}
+                  {p.status === 'PENDING' && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="success"
+                        onClick={() => setActionModal({ open: true, type: 'VERIFY', payment: p })}
+                        className="flex-1 justify-center"
+                      >
+                        <CheckCircle className="w-3.5 h-3.5 mr-1" /> Verify
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => setActionModal({ open: true, type: 'REJECT', payment: p })}
+                        className="flex-1 justify-center"
+                      >
+                        <XCircle className="w-3.5 h-3.5 mr-1" /> Reject
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 text-xs">
             <thead className="bg-gray-50">
               <tr>

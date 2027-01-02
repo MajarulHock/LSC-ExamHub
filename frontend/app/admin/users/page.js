@@ -258,9 +258,13 @@ function UserManagementContent() {
     }
   };
 
-  // Load User Creation Requests
+  // Load User Creation Requests (Super Admin / Admin only)
   const loadRequests = async () => {
-    if (!isAuthorized) return;
+    if (!isAuthorized || (!isSuperAdmin && !isAdmin)) {
+      setRequests([]);
+      setRequestsLoading(false);
+      return;
+    }
     try {
       setRequestsLoading(true);
       const params = new URLSearchParams();
@@ -307,10 +311,10 @@ function UserManagementContent() {
   }, [userPage]);
 
   useEffect(() => {
-    if (isAuthorized) {
+    if (isAuthorized && (isSuperAdmin || isAdmin)) {
       loadRequests();
     }
-  }, [isAuthorized, requestStatusFilter]);
+  }, [isAuthorized, isSuperAdmin, isAdmin, requestStatusFilter]);
 
   // Debounced user search (skips duplicate call on initial mount)
   useEffect(() => {
@@ -918,22 +922,24 @@ function UserManagementContent() {
           <span>All System Users ({userMeta.total || users.length})</span>
         </button>
 
-        <button
-          onClick={() => setActiveTab('requests')}
-          className={`px-4 py-2.5 text-xs font-bold border-b-2 tab-btn-smooth transition-all flex items-center gap-2 ${
-            activeTab === 'requests'
-              ? 'border-emerald-600 text-emerald-700'
-              : 'border-transparent text-gray-500 hover:text-gray-900'
-          }`}
-        >
-          <Send className="w-4 h-4" />
-          <span>User Creation Requests</span>
-          {metrics.pendingReqs > 0 && (
-            <span className="w-5 h-5 rounded-full bg-amber-500 text-white text-[10px] flex items-center justify-center font-bold">
-              {metrics.pendingReqs}
-            </span>
-          )}
-        </button>
+        {(isSuperAdmin || isAdmin) && (
+          <button
+            onClick={() => setActiveTab('requests')}
+            className={`px-4 py-2.5 text-xs font-bold border-b-2 tab-btn-smooth transition-all flex items-center gap-2 ${
+              activeTab === 'requests'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-gray-500 hover:text-gray-900'
+            }`}
+          >
+            <Send className="w-4 h-4" />
+            <span>User Creation Requests</span>
+            {metrics.pendingReqs > 0 && (
+              <span className="w-5 h-5 rounded-full bg-amber-500 text-white text-[10px] flex items-center justify-center font-bold">
+                {metrics.pendingReqs}
+              </span>
+            )}
+          </button>
+        )}
       </div>
 
       {/* ============================================================= */}
@@ -1036,8 +1042,93 @@ function UserManagementContent() {
                 <p className="text-xs text-gray-400 mt-1">Try adjusting your search query or role filters.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+              <>
+                {/* Mobile Stacked User Cards */}
+                <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+                  {users.map((u) => {
+                    const isSelf = currentUser?.id === u.id;
+                    const isChecked = selectedUserIds.includes(u.id);
+                    return (
+                      <div key={u.id} className={`p-3.5 space-y-2.5 ${isChecked ? 'bg-emerald-50/40' : 'bg-white'}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            {!isSelf && (
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => setSelectedUserIds((prev) => toggleIdInList(prev, u.id))}
+                                className="w-4 h-4 mt-1 rounded border-gray-300 text-emerald-700"
+                                aria-label={`Select ${u.email}`}
+                              />
+                            )}
+                            <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-extrabold flex items-center justify-center flex-shrink-0 text-xs">
+                              {u.name ? u.name.charAt(0).toUpperCase() : 'U'}
+                            </div>
+                            <div className="min-w-0">
+                              <span className="font-bold text-sm text-gray-900 block truncate">{u.name}</span>
+                              <span className="text-[11px] text-gray-500 block truncate">{u.email}</span>
+                            </div>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ${
+                              u.status === 'ACTIVE'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : u.status === 'PENDING'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-red-100 text-red-800'
+                            }`}
+                          >
+                            {u.status}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          {getRoleBadge(u.role)}
+                          {u.branch ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 text-gray-800 font-semibold">
+                              {u.branch.name}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded bg-purple-50 text-purple-800 font-semibold">
+                              Global / HO
+                            </span>
+                          )}
+                          {u.mobile && <span className="font-mono text-gray-500">{u.mobile}</span>}
+                        </div>
+
+                        {(isSuperAdmin || isAdmin || (isBranchAdmin && !['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN'].includes(u.role))) && (
+                          <div className="flex items-center gap-2 pt-1.5 border-t border-gray-100">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenEditModal(u)}
+                              className="flex-1 text-indigo-600 border-indigo-200 hover:bg-indigo-50 justify-center"
+                            >
+                              <Edit3 className="w-3.5 h-3.5 mr-1" />
+                              Edit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={isSelf}
+                              onClick={() => setDeleteModal({ open: true, user: u })}
+                              className={`flex-1 text-red-600 border-red-200 hover:bg-red-50 justify-center ${
+                                isSelf ? 'opacity-40 cursor-not-allowed' : ''
+                              }`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5 mr-1" />
+                              Delete
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-gray-50 border-b border-gray-200 text-gray-500 font-bold uppercase tracking-wider text-[10px]">
                       <th className="py-3 pl-4 pr-2 w-8">
@@ -1184,6 +1275,7 @@ function UserManagementContent() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
 
             {userMeta.total > 0 && (
@@ -1281,8 +1373,80 @@ function UserManagementContent() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+              <>
+                {/* Mobile Stacked Creation Request Cards */}
+                <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+                  {requests.map((r) => {
+                    const isPending = r.status === 'PENDING';
+                    return (
+                      <div key={r.id} className="p-3.5 space-y-2.5 bg-white">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-bold text-sm text-gray-900 block truncate">{r.fullName}</span>
+                            <span className="text-[11px] text-gray-500 block font-mono truncate">{r.email}</span>
+                            {r.mobile && <span className="text-[10px] text-gray-500 block font-mono">{r.mobile}</span>}
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ${
+                              r.status === 'APPROVED'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : r.status === 'PENDING'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-red-100 text-red-800'
+                            }`}
+                          >
+                            {r.status}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          {getRoleBadge(r.requestedRole)}
+                          <span className="text-gray-500">
+                            By: <strong className="text-gray-800">{r.requestedBy?.adminProfile?.fullName || r.requestedBy?.email}</strong>
+                          </span>
+                        </div>
+
+                        {(r.notes || r.rejectionReason) && (
+                          <p className="text-xs text-gray-600 bg-gray-50 rounded-lg p-2 border border-gray-100">
+                            {r.notes || ''}
+                            {r.rejectionReason && (
+                              <span className="block text-red-600 font-semibold mt-0.5">Rejection: {r.rejectionReason}</span>
+                            )}
+                          </p>
+                        )}
+
+                        {isSuperAdmin && isPending && (
+                          <div className="flex items-center gap-2 pt-1 border-t border-gray-100">
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              disabled={actionLoading}
+                              onClick={() => handleApproveRequest(r.id)}
+                              className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white justify-center"
+                            >
+                              <CheckCircle className="w-3.5 h-3.5 mr-1" />
+                              Approve
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={actionLoading}
+                              onClick={() => setRejectModal({ open: true, request: r, reason: '' })}
+                              className="flex-1 text-red-600 border-red-200 hover:bg-red-50 justify-center"
+                            >
+                              <XCircle className="w-3.5 h-3.5 mr-1" />
+                              Reject
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-gray-50 border-b border-gray-200 text-gray-500 font-bold uppercase tracking-wider text-[10px]">
                       <th className="py-3 px-4">Requested User</th>
@@ -1387,6 +1551,7 @@ function UserManagementContent() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
 
             {userMeta.total > 0 && (

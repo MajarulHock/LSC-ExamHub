@@ -1069,13 +1069,133 @@ export default function AdminStudentsPage() {
         />
       )}
 
-      {/* Students Data Table: Strictly 5 Columns for Exam Controller */}
+      {/* Mobile Stacked Student Cards */}
       <Card className="p-0 border-gray-200 bg-white overflow-hidden w-full min-w-0">
+        {students.length === 0 ? (
+          <div className="md:hidden px-5 py-8 text-center text-xs text-gray-500">
+            No allocated student records matching your query.
+          </div>
+        ) : (
+          <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+            {students.map((student) => {
+              const isChecked = selectedStudentIds.includes(student.id);
+              return (
+                <div key={student.id} className={`p-3.5 space-y-2.5 ${isChecked ? 'bg-emerald-50/40' : 'bg-white'}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      {canManageStudents && (
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => setSelectedStudentIds((prev) => toggleIdInList(prev, student.id))}
+                          className="w-4 h-4 mt-1 rounded border-gray-300 text-emerald-700"
+                          aria-label={`Select ${student.studentId}`}
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-gray-900 truncate">{student.fullName}</p>
+                        <p className="font-mono text-xs font-bold text-emerald-800">{student.studentId}</p>
+                        {currentUser?.role !== 'EXAM_CONTROLLER' && (
+                          <p className="text-[11px] text-gray-500 truncate">{student.mobile} • {student.user?.email}</p>
+                        )}
+                      </div>
+                    </div>
+                    {!['EXAM_CONTROLLER'].includes(currentUser?.role) && (
+                      <Badge variant={student.approvalStatus} size="sm">{student.approvalStatus}</Badge>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-900 font-semibold border border-emerald-200 truncate max-w-[200px]">
+                      {student.course?.name || student.enrollments?.[0]?.course?.name || 'Portal Access'}
+                    </span>
+                    {student.classLevel && (
+                      <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-800 font-bold border border-blue-200">
+                        {student.classLevel}
+                      </span>
+                    )}
+                    {student.branch && (
+                      <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-800 font-bold border border-purple-200">
+                        {student.branch.name}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-gray-100">
+                    <Button size="sm" variant="outline" onClick={() => handleOpenDetailModal(student)}>
+                      <Eye className="w-3.5 h-3.5 mr-1" /> View
+                    </Button>
+                    {canManageStudents && (
+                      <>
+                        <Button size="sm" variant="outline" onClick={() => handleOpenEditModal(student)}>
+                          <Edit3 className="w-3.5 h-3.5 mr-1" /> Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleOpenAssignModal(student)}
+                          className="text-emerald-700 border-emerald-200"
+                        >
+                          <BookPlus className="w-3.5 h-3.5 mr-1" /> Course/Sub
+                        </Button>
+                        {student.approvalStatus === 'PENDING' ? (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => setActionModal({ open: true, type: 'APPROVE', student })}
+                          >
+                            Approve
+                          </Button>
+                        ) : student.approvalStatus === 'ACTIVE' ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setActionModal({ open: true, type: 'SUSPEND', student })}
+                            className="text-red-600 border-red-200"
+                          >
+                            Suspend
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => setActionModal({ open: true, type: 'ACTIVATE', student })}
+                          >
+                            Reactivate
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleDownloadSinglePdf(student)}
+                          className="text-emerald-700 border-emerald-200"
+                        >
+                          <FileDown className="w-3.5 h-3.5 mr-1" /> PDF
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleDeleteStudentClick(student)}
+                          className="text-red-600 border-red-200 ml-auto"
+                          aria-label={`Delete ${student.fullName}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Students Data Table (Desktop): Strictly 5 Columns for Exam Controller */}
         <div
           ref={tableScrollRef}
           onMouseDown={handleTableMouseDown}
           style={{ cursor: isDraggingTable ? HAND_GRAB_CURSOR : HAND_OPEN_CURSOR }}
-          className={`w-full overflow-x-auto touch-pan-x [&_button]:!cursor-pointer [&_a]:!cursor-pointer [&_input]:!cursor-pointer [&_select]:!cursor-pointer [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-400 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-emerald-600 ${
+          className={`hidden md:block w-full overflow-x-auto touch-pan-x [&_button]:!cursor-pointer [&_a]:!cursor-pointer [&_input]:!cursor-pointer [&_select]:!cursor-pointer [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-400 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-emerald-600 ${
             isDraggingTable ? 'select-none' : ''
           }`}
         >

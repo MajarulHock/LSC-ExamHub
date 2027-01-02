@@ -76,13 +76,14 @@ export function AuthProvider({ children }) {
     }
 
     const updateHeartbeat = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       try {
         const raw = localStorage.getItem('lsc_active_tabs');
         const tabs = raw ? JSON.parse(raw) : {};
         const currentTime = Date.now();
         tabs[tabId] = currentTime;
         for (const [id, ts] of Object.entries(tabs)) {
-          if (currentTime - ts > 12000) {
+          if (currentTime - ts > 35000) {
             delete tabs[id];
           }
         }
@@ -91,7 +92,7 @@ export function AuthProvider({ children }) {
     };
 
     updateHeartbeat();
-    const heartbeatInterval = setInterval(updateHeartbeat, 5000);
+    const heartbeatInterval = setInterval(updateHeartbeat, 12000);
 
     const handleTabUnload = () => {
       try {
@@ -99,7 +100,7 @@ export function AuthProvider({ children }) {
         const tabs = raw ? JSON.parse(raw) : {};
         delete tabs[tabId];
         const currentTime = Date.now();
-        const alive = Object.values(tabs).filter((ts) => currentTime - ts < 10000);
+        const alive = Object.values(tabs).filter((ts) => currentTime - ts < 30000);
         if (alive.length === 0) {
           // All tabs closed -> mark closure timestamp
           localStorage.setItem('lsc_all_tabs_closed_at', currentTime.toString());

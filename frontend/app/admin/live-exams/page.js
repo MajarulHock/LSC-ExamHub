@@ -11,6 +11,7 @@ import Card from '../../../components/ui/Card';
 import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import { useAuth } from '../../../context/AuthContext';
+import useSafePolling from '../../../hooks/useSafePolling';
 import { Activity, Clock, ShieldAlert, CheckCircle, RefreshCw, Info, UserCheck, Zap, Trash2, Play, Loader2 } from 'lucide-react';
 
 export default function LiveExamsPage() {
@@ -67,14 +68,11 @@ export default function LiveExamsPage() {
     loadInitialData();
   }, []);
 
-  useEffect(() => {
-    if (!selectedExamId) return undefined;
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      loadMonitoring(selectedExamId);
-    }, 10000); // 10s auto-refresh
-    return () => clearInterval(interval);
-  }, [selectedExamId]);
+  useSafePolling(
+    () => loadMonitoring(selectedExamId),
+    15000,
+    { enabled: Boolean(selectedExamId) }
+  );
 
   const selectedExam = exams.find((e) => e.id === selectedExamId) || exams[0] || null;
 
@@ -236,7 +234,60 @@ export default function LiveExamsPage() {
           <span className="text-[11px] text-gray-400">Updates dynamically</span>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Candidate Live Monitoring Mobile Cards */}
+        <div className="md:hidden divide-y divide-gray-100">
+          {attempts.length === 0 ? (
+            <div className="p-6 text-center text-gray-500">
+              <p className="font-semibold text-gray-800 text-sm">No active candidate sessions in progress.</p>
+              <p className="text-xs text-gray-400 mt-1">
+                Launch a 1-click live test candidate session to test proctoring telemetry and security logs.
+              </p>
+              <div className="mt-4">
+                <Button
+                  size="sm"
+                  onClick={handleSeedSimulation}
+                  disabled={seedLoading}
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold w-full justify-center"
+                >
+                  <Zap className="w-3.5 h-3.5 mr-1.5" />
+                  {seedLoading ? 'Launching Demo Candidates...' : 'Launch Live Test Candidates'}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            attempts.map((att) => (
+              <div key={att.id} className="p-3.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-gray-900 truncate">{att.student?.fullName}</p>
+                    <p className="font-mono text-xs text-emerald-800 font-semibold">{att.student?.studentId}</p>
+                  </div>
+                  <Badge variant={att.status} size="sm">{att.status}</Badge>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[11px] bg-gray-50 rounded-lg p-2.5 border border-gray-100">
+                  <div>
+                    <span className="text-gray-400 block uppercase font-semibold text-[9px]">Started</span>
+                    <span className="font-semibold text-gray-700">{new Date(att.startedAt).toLocaleTimeString()}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 block uppercase font-semibold text-[9px]">Progress</span>
+                    <span className="font-semibold text-gray-800">
+                      {att._count?.answers ?? 0}/{monitoringData?.exam?._count?.examQuestions ?? 0}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 block uppercase font-semibold text-[9px]">Violations</span>
+                    <span className={`font-bold ${att.violationCount > 0 ? 'text-red-600' : 'text-gray-600'}`}>
+                      {att.violationCount}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 text-xs">
             <thead className="bg-gray-50">
               <tr>

@@ -272,7 +272,61 @@ export default function AdminInquiriesPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Inquiry Cards */}
+            <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+              {inquiries.map((item) => {
+                const statusMeta = STATUS_BADGE_MAP[item.status] || STATUS_BADGE_MAP.NEW;
+                return (
+                  <div key={item.id} className="p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(item.id)}
+                          onChange={() => setSelectedIds((prev) => toggleIdInList(prev, item.id))}
+                          className="w-4 h-4 mt-1 rounded border-gray-300 text-emerald-700"
+                          aria-label={`Select inquiry ${item.inquiryCode}`}
+                        />
+                        <div className="min-w-0">
+                          <span className="font-mono font-bold text-xs text-emerald-700 block">{item.inquiryCode}</span>
+                          <p className="font-bold text-sm text-gray-900 truncate">{item.fullName}</p>
+                          <p className="text-[11px] text-gray-500 truncate">{item.mobile} • {item.email}</p>
+                        </div>
+                      </div>
+                      <Badge variant={statusMeta.variant} size="sm">{statusMeta.label}</Badge>
+                    </div>
+
+                    <div className="bg-gray-50 rounded-lg p-2.5 border border-gray-100 text-xs space-y-1">
+                      <p className="font-bold text-gray-900">{item.subject}</p>
+                      <p className="text-gray-600 line-clamp-2">{item.message}</p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Button size="sm" variant="outline" onClick={() => openInquiryModal(item)} className="flex-1 justify-center">
+                        <Eye className="w-3.5 h-3.5 mr-1" /> View
+                      </Button>
+                      {item.status !== 'RESOLVED' && (
+                        <Button size="sm" onClick={() => handleQuickStatus(item.id, 'RESOLVED')} className="flex-1 justify-center">
+                          <CheckCircle className="w-3.5 h-3.5 mr-1" /> Resolve
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDeleteSingle(item.id)}
+                        className="text-red-600 border-red-200 hover:bg-red-50"
+                        aria-label={`Delete inquiry ${item.inquiryCode}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200 text-gray-600 font-bold uppercase text-[10px]">
@@ -363,7 +417,8 @@ export default function AdminInquiriesPage() {
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </Card>
 

@@ -43,6 +43,7 @@ import Badge from '../../../components/ui/Badge';
 import AnnouncementRichContent from '../../../components/ui/AnnouncementRichContent';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
+import useSafePolling from '../../../hooks/useSafePolling';
 import PriceDisplay from '../../../components/ui/PriceDisplay';
 import PricingFieldsGroup from '../../../components/admin/PricingFieldsGroup';
 import BranchGlobalCourseSelectorModal from '../../../components/admin/BranchGlobalCourseSelectorModal';
@@ -148,25 +149,18 @@ export default function BranchAdminDashboardPage() {
 
   useEffect(() => {
     loadDashboard({ silent: false });
-
-    const refreshSilent = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      loadDashboard({ silent: true });
-    };
     const refreshOnAuth = () => loadDashboard({ silent: false });
-
-    const interval = setInterval(refreshSilent, 10000);
     window.addEventListener('lsc:auth-changed', refreshOnAuth);
-    window.addEventListener('focus', refreshSilent);
-    document.addEventListener('visibilitychange', refreshSilent);
-
     return () => {
-      clearInterval(interval);
       window.removeEventListener('lsc:auth-changed', refreshOnAuth);
-      window.removeEventListener('focus', refreshSilent);
-      document.removeEventListener('visibilitychange', refreshSilent);
     };
   }, [loadDashboard]);
+
+  useSafePolling(
+    () => loadDashboard({ silent: true }),
+    15000,
+    { enabled: Boolean(user?.id) }
+  );
 
   const handleOpenCreateCourse = () => {
     setCourseForm({
@@ -861,13 +855,69 @@ export default function BranchAdminDashboardPage() {
             All branch student applications have been processed.
           </div>
         ) : (
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label="Pending branch student applications"
-            className="overflow-x-auto focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          >
-            <table className="w-full text-left text-xs min-w-[760px]">
+          <>
+            {/* Mobile Stacked Cards */}
+            <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+              {pendingStudents.map((s) => {
+                const latestPayment = s.payments?.[0];
+                const courseNames =
+                  s.enrollments?.length > 0
+                    ? s.enrollments.map((en) => en.course?.name).filter(Boolean).join(', ')
+                    : s.course?.name || 'Exam / Portal Access';
+                return (
+                  <div key={s.id} className="p-3.5 space-y-2.5 bg-amber-50/15">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-gray-900 truncate">{s.fullName}</p>
+                        <p className="font-mono text-xs text-emerald-800 font-semibold">{s.studentId}</p>
+                      </div>
+                      {latestPayment ? (
+                        <Badge variant={latestPayment.status === 'VERIFIED' ? 'success' : 'warning'} size="sm">
+                          ₹{Number(latestPayment.amount || 0).toLocaleString('en-IN')} • {latestPayment.status}
+                        </Badge>
+                      ) : (
+                        <Badge variant="warning" size="sm">PENDING</Badge>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs bg-white rounded-lg p-2.5 border border-gray-100">
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-bold uppercase text-gray-400 block">Course</span>
+                        <span className="font-semibold text-gray-800 line-clamp-1">{courseNames}</span>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-bold uppercase text-gray-400 block">Mobile</span>
+                        <span className="font-mono text-gray-700">{s.mobile}</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        loading={approvingStudentId === s.id}
+                        onClick={() => handleQuickApproveStudent(s)}
+                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white justify-center"
+                      >
+                        <Check className="w-3.5 h-3.5 mr-1" />
+                        Approve
+                      </Button>
+                      <Link href="/admin/students" className="flex-1">
+                        <Button size="sm" variant="outline" className="w-full justify-center">
+                          Details
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Pending branch student applications"
+              className="hidden md:block overflow-x-auto focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <table className="w-full text-left text-xs min-w-[760px]">
               <thead className="bg-gray-50 text-gray-500 font-bold uppercase text-[10px]">
                 <tr>
                   <th className="py-2.5 px-4">Student Name</th>
@@ -943,7 +993,8 @@ export default function BranchAdminDashboardPage() {
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </Card>
 
@@ -1233,8 +1284,42 @@ export default function BranchAdminDashboardPage() {
                 No branch-specific payments recorded yet. All student course and subscription fee submissions for {branch?.name || 'your branch'} will appear here live.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs min-w-[740px]">
+              <>
+                <div className="md:hidden divide-y divide-gray-100">
+                  {branchPayments.map((pm) => (
+                    <div key={pm.id} className="p-3.5 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-mono font-bold text-xs text-emerald-800 block">{pm.paymentReference}</span>
+                          <span className="font-bold text-sm text-gray-900 block truncate">{pm.student?.fullName || 'Student'}</span>
+                        </div>
+                        <div className="text-right flex-shrink-0">
+                          <span className="font-black text-sm text-gray-900 block">₹{Number(pm.amount || 0).toLocaleString('en-IN')}</span>
+                          <Badge
+                            variant={pm.status === 'VERIFIED' ? 'success' : pm.status === 'PENDING' ? 'warning' : 'danger'}
+                            size="sm"
+                          >
+                            {pm.status}
+                          </Badge>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 bg-gray-50 rounded-lg p-2 border border-gray-100">
+                        <span className="font-medium truncate max-w-[60%]">{pm.course?.name || pm.plan?.name || 'Admission Fee'}</span>
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                            pm.recipientScope === 'BRANCH'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-blue-50 text-blue-800 border-blue-200'
+                          }`}
+                        >
+                          {pm.recipientScope === 'BRANCH' ? 'BRANCH UPI' : 'GLOBAL UPI'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[740px]">
                   <thead className="bg-gray-50 text-gray-500 font-bold uppercase text-[10px]">
                     <tr>
                       <th className="py-2.5 px-4">Reference &amp; Date</th>
@@ -1298,7 +1383,8 @@ export default function BranchAdminDashboardPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </Card>
         );
@@ -1373,7 +1459,27 @@ export default function BranchAdminDashboardPage() {
                 to create branch personnel.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+                  {personnelRecords.map((p) => (
+                    <div key={p.key} className="p-3.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-bold text-sm text-gray-900 block truncate">{p.name}</span>
+                        <span className="text-[11px] text-gray-500 block truncate">{p.email}</span>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <Badge variant={p.role === 'TEACHER' ? 'info' : p.role === 'EXAM_CONTROLLER' ? 'purple' : 'secondary'} size="sm">
+                            {p.role.replace('_', ' ')}
+                          </Badge>
+                          <span className="text-[11px] text-gray-600">{p.subtitle}</span>
+                        </div>
+                      </div>
+                      <Link href={p.href} className="text-emerald-700 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 flex-shrink-0">
+                        View
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-gray-50 text-gray-500 font-bold uppercase text-[10px]">
                     <tr>
@@ -1405,7 +1511,8 @@ export default function BranchAdminDashboardPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </Card>
         );

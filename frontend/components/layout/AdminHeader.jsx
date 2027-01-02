@@ -63,7 +63,7 @@ const SEARCHABLE_MODULES = [
   { name: 'Organization Branches & Centers', href: '/super-admin/branches', category: 'Organization', icon: Building2, keywords: 'branches franchise centers institute locations' },
 ];
 
-export default function AdminHeader({ onOpenMobileMenu }) {
+export default function AdminHeader({ onOpenMobileMenu, mobileMenuOpen = false, drawerId = 'admin-mobile-drawer' }) {
   const { user } = useAuth();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
@@ -116,11 +116,14 @@ export default function AdminHeader({ onOpenMobileMenu }) {
   };
 
   return (
-    <header className="h-16 bg-white border-b border-gray-200 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-30 shadow-xs min-w-0 max-w-full">
-      <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
+    <header className="h-14 md:h-16 bg-white border-b border-gray-200 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 z-30 shadow-xs min-w-0 max-w-full flex-shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-4 flex-1 min-w-0">
         <button
+          type="button"
           onClick={onOpenMobileMenu}
-          className="md:hidden p-2 rounded-lg text-gray-500 hover:bg-gray-100 flex-shrink-0"
+          aria-expanded={mobileMenuOpen}
+          aria-controls={drawerId}
+          className="md:hidden w-11 h-11 inline-flex items-center justify-center rounded-xl text-gray-600 hover:bg-gray-100 active:bg-gray-200 flex-shrink-0"
           aria-label="Open mobile navigation menu"
         >
           <Menu className="w-5 h-5" />
@@ -135,14 +138,14 @@ export default function AdminHeader({ onOpenMobileMenu }) {
             <input
               ref={searchInputRef}
               type="text"
-              placeholder="Search menus, exams, courses..."
+              placeholder="Search modules..."
               value={searchQuery}
               onFocus={() => setIsDropdownOpen(true)}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setIsDropdownOpen(true);
               }}
-              className="w-full min-w-0 pl-8 sm:pl-9 pr-7 sm:pr-12 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:bg-white transition-all shadow-2xs"
+              className="w-full min-w-0 pl-8 sm:pl-9 pr-9 sm:pr-12 py-1.5 min-h-[40px] md:min-h-[34px] text-base md:text-xs bg-gray-50 border border-gray-200 rounded-xl md:rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:bg-white transition-colors shadow-2xs"
             />
             {searchQuery ? (
               <button
@@ -211,16 +214,17 @@ export default function AdminHeader({ onOpenMobileMenu }) {
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
-        {/* Prominent Branch Indicator */}
+        {/* Compact Mobile Branch / HQ Indicator */}
         {user?.branch ? (
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 sm:px-3 py-1 bg-emerald-50 border border-emerald-300 rounded-lg text-emerald-900 text-[11px] sm:text-xs font-bold tracking-wide shadow-xs max-w-[140px] sm:max-w-[200px] lg:max-w-none">
-            <Building2 className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />
+          <div className="flex items-center gap-1 px-2 sm:px-3 py-1 bg-emerald-50 border border-emerald-300 rounded-lg text-emerald-900 text-[10px] sm:text-xs font-bold tracking-wide shadow-2xs max-w-[96px] sm:max-w-[200px] lg:max-w-none">
+            <Building2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-700 flex-shrink-0" />
             <span className="truncate">{user.branch.name.toUpperCase()}</span>
           </div>
         ) : user?.role === 'SUPER_ADMIN' ? (
-          <div className="hidden md:flex items-center gap-1.5 px-3 py-1 bg-purple-50 border border-purple-200 rounded-lg text-purple-900 text-xs font-bold tracking-wide">
-            <Building2 className="w-3.5 h-3.5 text-purple-600" />
-            <span>ORGANIZATION HQ (GLOBAL)</span>
+          <div className="flex items-center gap-1 px-2 sm:px-3 py-1 bg-purple-50 border border-purple-200 rounded-lg text-purple-900 text-[10px] sm:text-xs font-bold tracking-wide">
+            <Building2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-purple-600 flex-shrink-0" />
+            <span className="hidden sm:inline">ORGANIZATION HQ (GLOBAL)</span>
+            <span className="sm:hidden">HQ</span>
           </div>
         ) : null}
 

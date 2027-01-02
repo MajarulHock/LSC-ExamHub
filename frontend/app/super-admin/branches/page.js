@@ -1182,11 +1182,154 @@ export default function SuperAdminBranchesPage() {
               </div>
             </div>
 
+            {/* Mobile Card List (Super Admin Branches) */}
+            <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+              {loading ? (
+                <div className="py-10 text-center text-xs text-gray-400">
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                  Loading institutional branch architecture...
+                </div>
+              ) : filteredBranches.length === 0 ? (
+                <div className="py-10 text-center text-xs text-gray-400">
+                  <Building2 className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                  No branches match the selected criteria.
+                </div>
+              ) : (
+                (() => {
+                  const branchTotalPages = Math.max(1, Math.ceil(filteredBranches.length / BRANCHES_PER_PAGE));
+                  const safeBranchPage = Math.min(branchPage, branchTotalPages);
+                  const paginatedBranches = filteredBranches.slice(
+                    (safeBranchPage - 1) * BRANCHES_PER_PAGE,
+                    safeBranchPage * BRANCHES_PER_PAGE
+                  );
+                  return paginatedBranches.map((branch) => {
+                    const studentCount = branch.studentsCount ?? branch._count?.students ?? branch._count?.studentProfiles ?? 0;
+                    const courseCount = branch.coursesCount ?? branch._count?.courses ?? 0;
+                    const examCount = branch.examsCount ?? branch._count?.exams ?? 0;
+                    const isChecked = selectedBranchIds.includes(branch.id);
+                    return (
+                      <div key={branch.id} className={`p-3.5 space-y-2.5 ${isChecked ? 'bg-emerald-50/40' : 'bg-white'}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => setSelectedBranchIds((prev) => toggleIdInList(prev, branch.id))}
+                              className="w-4 h-4 mt-1 rounded border-gray-300 text-emerald-700"
+                              aria-label={`Select ${branch.name}`}
+                            />
+                            <div className="min-w-0">
+                              <Link
+                                href={`/super-admin/branches/${branch.id}`}
+                                className="font-bold text-sm text-gray-900 hover:text-emerald-700 block truncate"
+                              >
+                                {branch.name}
+                              </Link>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-gray-500">
+                                <span className="font-mono font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">{branch.branchCode}</span>
+                                <span>{branch.branchType === 'VIRTUAL' ? 'Virtual' : 'Physical'}</span>
+                                {branch.city && <span>• {branch.city}</span>}
+                              </div>
+                            </div>
+                          </div>
+                          <Badge
+                            variant={
+                              branch.status === 'ACTIVE'
+                                ? 'success'
+                                : branch.status === 'SUSPENDED'
+                                  ? 'danger'
+                                  : branch.status === 'ARCHIVED'
+                                    ? 'default'
+                                    : 'warning'
+                            }
+                            size="sm"
+                          >
+                            {branch.status}
+                          </Badge>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 text-center bg-gray-50 rounded-lg p-2 border border-gray-100 text-xs">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase text-gray-400 block">Students</span>
+                            <span className="font-extrabold text-blue-700">{studentCount}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-bold uppercase text-gray-400 block">Courses</span>
+                            <span className="font-extrabold text-emerald-700">{courseCount}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-bold uppercase text-gray-400 block">Revenue</span>
+                            <span className="font-extrabold text-gray-900">₹{Number(branch.totalRevenue || 0).toLocaleString('en-IN')}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-600">
+                          <span className="truncate">
+                            Admin: <strong className="text-gray-800">{branch.adminUser ? branch.adminUser.name : 'Unassigned'}</strong>
+                          </span>
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${branch.paymentUpiId ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'}`}>
+                            {branch.paymentUpiId ? 'BRANCH UPI' : 'GLOBAL UPI'}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-gray-100">
+                          <Link
+                            href={`/super-admin/branches/${branch.id}`}
+                            className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> Overview
+                          </Link>
+                          <Link
+                            href={`/admin/reports?branchId=${branch.id}`}
+                            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg"
+                          >
+                            <FileText className="w-3.5 h-3.5" /> Report
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(branch)}
+                            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-lg"
+                          >
+                            <Edit className="w-3.5 h-3.5" /> Edit
+                          </button>
+                          {isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setCourseControlBranch(branch)}
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg"
+                            >
+                              <BookOpen className="w-3.5 h-3.5" /> Courses ({examCount})
+                            </button>
+                          )}
+                          {isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => openAssignModal(branch)}
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-purple-700 bg-purple-50 border border-purple-200 rounded-lg"
+                            >
+                              <UserCheck className="w-3.5 h-3.5" /> Admin
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBranchClick(branch)}
+                            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg ml-auto"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()
+              )}
+            </div>
+
             <div
               ref={branchesTableRef}
               onMouseDown={(e) => startTableDrag('branches', e)}
               style={{ cursor: draggingTable === 'branches' ? HAND_GRAB_CURSOR : HAND_OPEN_CURSOR }}
-              className={`w-full overflow-x-auto touch-pan-x [&_button]:!cursor-pointer [&_a]:!cursor-pointer [&_input]:!cursor-pointer [&_select]:!cursor-pointer [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-emerald-600 ${draggingTable === 'branches' ? 'select-none' : ''
+              className={`hidden md:block w-full overflow-x-auto touch-pan-x [&_button]:!cursor-pointer [&_a]:!cursor-pointer [&_input]:!cursor-pointer [&_select]:!cursor-pointer [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-emerald-600 ${draggingTable === 'branches' ? 'select-none' : ''
                 }`}
             >
               <table className="min-w-max w-full text-left border-collapse text-xs">

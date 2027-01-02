@@ -131,9 +131,48 @@ export default function AdminAuditLogsPage() {
         </form>
       </Card>
 
-      {/* Table */}
+      {/* Mobile Audit Cards + Desktop Table */}
       <Card className="p-0 border-gray-200 bg-white overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
+        <div className="md:hidden divide-y divide-gray-100 admin-touch-row">
+          {loading ? (
+            <div className="px-5 py-8 text-center text-xs text-gray-500">Loading security audit trail...</div>
+          ) : logs.length === 0 ? (
+            <div className="px-5 py-8 text-center text-xs text-gray-500">No audit records matching query.</div>
+          ) : (
+            logs.map((log) => (
+              <div key={log.id} className="p-3.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <span
+                    className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold border ${getActionBadgeColor(
+                      log.action
+                    )}`}
+                  >
+                    {log.action}
+                  </span>
+                  <span className="font-mono text-[10px] text-gray-500">
+                    {new Date(log.createdAt).toLocaleString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-bold text-gray-900 truncate">{log.actorName || 'System'}</p>
+                    <p className="text-[10px] text-gray-500 font-mono">{log.actorRole} • {log.entityType}{log.entityId ? ` #${log.entityId}` : ''}</p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => setInspectModal(log)}>
+                    <Code className="w-3.5 h-3.5 mr-1" /> Inspect
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 text-xs">
             <thead className="bg-gray-50">
               <tr>
